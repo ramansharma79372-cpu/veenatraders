@@ -91,7 +91,7 @@ body.staff #list,body.staff #nav{display:none}
 <h3>Dhyan dein</h3><div id="alerts"></div>
 <h3>Settings</h3><div class="card0"><label>Manager PIN badlein</label><div class="row"><input id="newpin" type="password" inputmode="numeric" placeholder="Naya PIN (4+ ank)"><button id="setpin">Save</button></div>
 <label>Bill ki jaankari ke liye Manager ka WhatsApp number</label><div class="row"><input id="mgwa" type="tel" inputmode="numeric" maxlength="10" placeholder="10 ank"><button id="mgsave">Save</button></div>
-<button id="backup" style="width:100%;margin:8px 0">Backup download karein</button><label>Backup wapas laayein</label><input type="file" id="restore" accept=".json"></div></section>
+<button id="backup" style="width:100%;margin:8px 0">Poora backup (sirf restore ke liye)</button><label>Restore backup (upar wali file se)</label><input type="file" id="restore" accept=".json"></div></section>
 <section class="tab" id="t-bill" hidden>
 <button class="p" id="scan" style="width:100%;min-height:56px;font-size:17px">Barcode scan karein</button><div id="reader"></div>
 <div class="card0"><input id="q" placeholder="Barcode likhein ya naam dhoondhein"><button id="ai" style="width:100%">Photo se saaman pehchanein</button><div id="aires"></div><div id="list" class="grid"></div></div>
@@ -99,13 +99,13 @@ body.staff #list,body.staff #nav{display:none}
 <div class="card0"><input id="disc" type="number" inputmode="decimal" placeholder="Discount (Rs)"><input id="mob" type="tel" inputmode="numeric" maxlength="10" placeholder="Grahak ka mobile number (10 ank)"><small id="cinfo"></small>
 <div class="row" id="modes"><button data-m="Cash">Cash</button><button data-m="UPI">UPI</button><button data-m="Card">Card</button></div></div>
 <div class="checkout"><div class="tl"><span>Kul rakam</span><div class="total" id="total"></div></div><div class="row"><button id="clear">Khaali karein</button><button class="p" id="print">Print karein</button></div></div><div id="done" hidden></div></section>
-<section class="tab" id="t-stock" hidden><input id="sq" placeholder="Saaman dhoondhein"><p id="ssum"></p><div id="slist"></div></section>
+<section class="tab" id="t-stock" hidden><input id="sq" placeholder="Saaman dhoondhein"><button id="sexp" style="width:100%;margin-top:6px">Stock ki Excel file download karein</button><p id="ssum"></p><div id="slist"></div></section>
 <section class="tab" id="t-add" hidden><h3 id="addh">Naya product jodein</h3>
 <button class="p" id="scan2" style="width:100%">Camera chalu karein (barcode / photo)</button><div id="reader2"></div>
 <div class="card0"><input id="name" placeholder="Naam (English mein, jaise Sugar 1kg)"><input id="price" type="number" inputmode="decimal" placeholder="Rate (Rs)"><input id="code" placeholder="Barcode (ho to)"><input id="stock" type="number" inputmode="decimal" placeholder="Stock mein kitna hai (khaali = ginti nahi)">
 <div class="row"><button id="snap">Photo lein</button><input type="file" id="file" accept="image/*"></div><img id="prev" hidden></div>
 <div class="row"><button class="p" id="save">Product save karein</button><button id="del">Hatayein</button></div><button id="newform" style="width:100%">Form saaf karein</button><p id="savemsg"></p></section>
-<section class="tab" id="t-hist" hidden><h3>Payment history</h3><div class="card0"><label for="hd">Date</label><input id="hd" type="date"><input id="hn" type="tel" inputmode="numeric" placeholder="Grahak ka mobile number (poora ya aakhri ank)"><button id="hclear" style="width:100%">Filter hatayein</button></div><p id="hsum"></p><div id="hlist"></div></section>
+<section class="tab" id="t-hist" hidden><h3>Payment history</h3><div class="card0"><label for="hd">Date</label><input id="hd" type="date"><input id="hn" type="tel" inputmode="numeric" placeholder="Grahak ka mobile number (poora ya aakhri ank)"><button id="hclear" style="width:100%">Filter hatayein</button><button class="p" id="hexp" style="width:100%;margin-top:8px">Ye list Excel file mein download karein</button></div><p id="hsum"></p><div id="hlist"></div></section>
 </main>
 <nav id="nav" hidden>
 <button data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
@@ -116,4 +116,4 @@ body.staff #list,body.staff #nav{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
 <script src="firebase-config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js?v=10"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>
+<script src="app.js?v=11"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>

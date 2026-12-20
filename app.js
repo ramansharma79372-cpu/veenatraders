@@ -154,9 +154,10 @@ $('print').onclick=()=>{
     db.cart.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)p.stock=Math.max(0,+(p.stock-i.qty).toFixed(3))});
     db.billNo=b.no;if(fs){const bt=fs.batch();bt.set(fs.collection('bills').doc(b.time+'-'+Math.random().toString(36).slice(2,6)),JSON.parse(JSON.stringify(b)));b.items.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)bt.update(fs.collection('products').doc(String(p.id)),{stock:firebase.firestore.FieldValue.increment(-i.qty)})});bt.commit().catch(e=>alert('Bill cloud mein save nahi hua: '+e.message))}else db.bills.push(b);db.cart=[];$('disc').value='';$('mob').value='';mode='Cash';paintModes();custInfo();render();showDone(b)}},1500)};
 // ---- payment history (manager) ----
+function histFiltered(){const d=$('hd').value,n=$('hn').value.replace(/\D/g,'');return db.bills.slice().reverse().filter(b=>(!d||ymd(b.time)===d)&&(!n||(b.mobile||'').includes(n)))}
 function renderHist(){
-  const d=$('hd').value,n=$('hn').value.replace(/\D/g,'');
-  const l=db.bills.slice().reverse().filter(b=>(!d||ymd(b.time)===d)&&(!n||(b.mobile||'').includes(n)));
+  const n=$('hn').value.replace(/\D/g,'');
+  const l=histFiltered();
   let s=l.length+' bill | total '+fmt(l.reduce((t,b)=>t+b.total,0));
   if(n.length===10){const c=db.bills.filter(b=>b.mobile===n);if(c.length)s+=' | Yeh grahak kul '+c.length+' baar aaya, '+fmt(c.reduce((t,b)=>t+b.total,0))+' ka'}
   $('hsum').textContent=s;
@@ -172,6 +173,19 @@ function histRow(b){
   const x=el('div','');x.className='row';x.append(el('button','Dobara print',()=>printText(receipt(b,true))),el('button','Grahak ko WhatsApp',()=>b.mobile?wa(b.mobile,b):alert('Is bill mein number nahi hai.')));det.append(x);
   h.onclick=()=>{det.hidden=!det.hidden};r.append(h,det);return r}
 $('hd').oninput=$('hd').onchange=$('hn').oninput=renderHist;
+
+// ---- Excel (CSV) files ----
+const qv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+function dl(name,rows){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(qv).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=name;a.click()}
+const dstr=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear()};
+const tstr=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+$('hexp').onclick=()=>{const l=histFiltered().reverse();if(!l.length)return alert('Download karne ke liye koi bill nahi hai.');
+  dl('veena-bills-'+ymd(Date.now())+'.csv',[['Bill No','Tarikh','Samay','Mobile','Payment','Saaman','Discount (Rs)','Kul rakam (Rs)'],
+   ...l.map(b=>[b.no||'',dstr(b.time),tstr(b.time),b.mobile||'',b.mode||'Cash',b.items.map(i=>i.name+' x'+i.qty+' @'+i.price).join('; '),b.discount||0,b.total]),
+   ['','','','','','KUL ('+l.length+' bill)','',l.reduce((t,b)=>t+b.total,0)]])};
+$('sexp').onclick=()=>{if(!db.products.length)return alert('Abhi koi product nahi hai.');
+  dl('veena-stock-'+ymd(Date.now())+'.csv',[['Saaman','Rate (Rs)','Barcode','Stock','Stock ki keemat (Rs)'],
+   ...db.products.map(p=>[p.name,p.price,p.code,p.stock===null?'':p.stock,p.stock===null?'':p.price*p.stock])])};
 $('hclear').onclick=()=>{$('hd').value=$('hn').value='';renderHist()};
 $('mgsave').onclick=()=>{const v=$('mgwa').value.trim();if(!/^[6-9]\d{9}$/.test(v))return alert('10 ank ka sahi number likhein.');localStorage.setItem('veena_mgr_wa',v);if(fs)fs.doc('meta/settings').set({mgrWa:v},{merge:true});alert('Manager ka number save ho gaya.')};
 $('mgwa').value=localStorage.getItem('veena_mgr_wa')||'';
