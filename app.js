@@ -233,9 +233,9 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 const PK='veena_pin';let pinHash=localStorage.getItem('veena_pinh');
 async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('veena:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'plain:'+s}}
 async function pinOk(v){if(pinHash)return(await sha(v))===pinHash;return v===(localStorage.getItem(PK)||'1234')}
-function enter(r){role=r;sessionStorage.setItem('veena_role',r);document.body.classList.toggle('staff',r==='staff');
+function enter(r){role=r;localStorage.setItem('veena_role',r);document.body.classList.toggle('staff',r==='staff');
   $('login').hidden=true;$('hdr').hidden=false;$('app').hidden=false;$('nav').hidden=r!=='manager';$('pin').value='';show(r==='manager'?'home':'bill')}
-function leave(){stop();sessionStorage.removeItem('veena_role');role=null;$('app').hidden=true;$('hdr').hidden=true;$('nav').hidden=true;$('login').hidden=false;$('pinbox').hidden=true;$('pinmsg').textContent=''}
+function leave(){stop();localStorage.removeItem('veena_role');role=null;$('app').hidden=true;$('hdr').hidden=true;$('nav').hidden=true;$('login').hidden=false;$('pinbox').hidden=true;$('pinmsg').textContent=''}
 $('asStaff').onclick=()=>enter('staff');
 $('asMgr').onclick=()=>{$('pinbox').hidden=false;$('pin').focus()};
 $('pinBack').onclick=()=>{$('pinbox').hidden=true;$('pin').value='';$('pinmsg').textContent=''};
@@ -272,5 +272,5 @@ function cloudInit(){
     if(x.pinHash){pinHash=x.pinHash;localStorage.setItem('veena_pinh',pinHash)}
     if(x.mgrWa){localStorage.setItem('veena_mgr_wa',x.mgrWa);$('mgwa').value=x.mgrWa}},()=>{})}
 cloudInit();
-const saved=sessionStorage.getItem('veena_role');if(saved)enter(saved);
+const saved=localStorage.getItem('veena_role');if(saved)enter(saved);
 window.__veena=1;
