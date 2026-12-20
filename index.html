@@ -77,6 +77,11 @@ body.staff #list,body.staff #nav{display:none}
 #splash img{width:200px;max-width:55vw}#splash b{font:700 26px Georgia,serif;color:var(--c);margin-top:14px}
 @keyframes so{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+#repview{position:fixed;inset:0;z-index:20;background:#fff;overflow:auto;padding:0 14px 40px}
+#repbar{position:sticky;top:0;display:flex;gap:8px;background:#fff;padding:10px 0;border-bottom:1px solid var(--line);z-index:2}
+#repbody{max-width:640px;margin:auto}#repbody h2{font:700 24px Georgia,serif;color:var(--c);margin:14px 0 2px}#repbody h3{font-size:17px;margin:18px 0 6px}
+#repbody table{width:100%;border-collapse:collapse;font-size:14px}#repbody th{background:#f6e9ec;text-align:left;padding:8px}#repbody td{padding:8px;border-bottom:1px solid #eee;vertical-align:top}#repbody .r{text-align:right;font-variant-numeric:tabular-nums}
+@media print{body>*:not(#repview){display:none!important}#repview{position:static!important;overflow:visible!important}#repbar{display:none!important}}
 </style></head><body>
 <div id="splash"><img src="logo.png" alt=""><b>Veena Traders</b></div>
 <div id="login"><img src="logo.png" alt="Veena Traders" class="lg"><h1>Veena Traders</h1><p>Billing aur stock ka hisaab</p>
@@ -86,6 +91,8 @@ body.staff #list,body.staff #nav{display:none}
 <header id="hdr" hidden><img src="logo.png" alt="" class="hl"><span><small>Veena Traders <i id="cstat" style="font-style:normal"></i></small><b id="ttl">Home</b></span><button id="logout">Logout</button></header>
 <main id="app" hidden>
 <section class="tab" id="t-home" hidden><div id="migrate" class="card0" hidden><b>Purana data cloud par bhejein</b><p>Is phone mein purane product aur bill hain. Ek baar bhej dein, phir har phone par dikhenge.</p><button class="p" id="migBtn" style="width:100%">Cloud par bhejein</button></div><div class="cards" id="cards"></div>
+<h3>Sale ki report</h3><div class="card0"><div class="row"><div><label for="rf">Se</label><input id="rf" type="date"></div><div><label for="rt">Tak</label><input id="rt" type="date"></div></div>
+<div class="row"><button id="rtoday">Aaj</button><button id="rweek">7 din</button><button id="rmonth">Is mahine</button></div><button class="p" id="rgo" style="width:100%">Report banayein</button></div>
 <h3>Pichhle 7 din ki sale</h3><div class="bars" id="bars"></div>
 <h3>Sabse zyada bikne wale (30 din)</h3><div id="top"></div>
 <h3>Dhyan dein</h3><div id="alerts"></div>
@@ -107,6 +114,7 @@ body.staff #list,body.staff #nav{display:none}
 <div class="row"><button class="p" id="save">Product save karein</button><button id="del">Hatayein</button></div><button id="newform" style="width:100%">Form saaf karein</button><p id="savemsg"></p></section>
 <section class="tab" id="t-hist" hidden><h3>Payment history</h3><div class="card0"><label for="hd">Date</label><input id="hd" type="date"><input id="hn" type="tel" inputmode="numeric" placeholder="Grahak ka mobile number (poora ya aakhri ank)"><button id="hclear" style="width:100%">Filter hatayein</button><button class="p" id="hexp" style="width:100%;margin-top:8px">Ye list Excel file mein download karein</button></div><p id="hsum"></p><div id="hlist"></div></section>
 </main>
+<div id="repview" hidden><div id="repbar"><button id="repclose">Band karein</button><button id="repcsv">Excel</button><button class="p" id="reppdf">PDF / Print</button></div><div id="repbody"></div></div>
 <nav id="nav" hidden>
 <button data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
 <button data-t="bill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Billing</button>
@@ -116,4 +124,4 @@ body.staff #list,body.staff #nav{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
 <script src="firebase-config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js?v=11"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>
+<script src="app.js?v=12"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>

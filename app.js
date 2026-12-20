@@ -186,6 +186,43 @@ $('hexp').onclick=()=>{const l=histFiltered().reverse();if(!l.length)return aler
 $('sexp').onclick=()=>{if(!db.products.length)return alert('Abhi koi product nahi hai.');
   dl('veena-stock-'+ymd(Date.now())+'.csv',[['Saaman','Rate (Rs)','Barcode','Stock','Stock ki keemat (Rs)'],
    ...db.products.map(p=>[p.name,p.price,p.code,p.stock===null?'':p.stock,p.stock===null?'':p.price*p.stock])])};
+
+// ---- sale report ----
+let lastRep=null;
+const fd=s=>s.split('-').reverse().join('-');
+const hr=h=>new Date(2000,0,1,h).toLocaleTimeString('en-IN',{hour:'numeric',hour12:true});
+function calcReport(from,to){
+  const l=db.bills.filter(b=>{const d=ymd(b.time);return d>=from&&d<=to}), it={}, md={}, hrs={}, cu=new Set();
+  l.forEach(b=>{b.items.forEach(i=>{const o=it[i.name]||(it[i.name]={q:0,a:0});o.q+=i.qty;o.a+=i.qty*i.price});
+    const m=b.mode||'Cash',o=md[m]||(md[m]={n:0,a:0});o.n++;o.a+=b.total;const h=new Date(b.time).getHours();hrs[h]=(hrs[h]||0)+b.total;if(b.mobile)cu.add(b.mobile)});
+  const tot=l.reduce((t,b)=>t+b.total,0), disc=l.reduce((t,b)=>t+(+b.discount||0),0), qty=Object.values(it).reduce((t,o)=>t+o.q,0), gross=Object.values(it).reduce((t,o)=>t+o.a,0);
+  const bh=Object.entries(hrs).sort((a,b)=>b[1]-a[1])[0];
+  return{from,to,l,tot,
+    sum:[['Kul bill',l.length],['Kul sale (Rs)',tot.toFixed(2)],['Discount diya (Rs)',disc.toFixed(2)],['Bika saaman (matra)',+qty.toFixed(3)],['Ek bill ka average (Rs)',l.length?(tot/l.length).toFixed(2):'0.00'],['Alag grahak',cu.size],['Sabse zyada bikri ka samay',bh?hr(+bh[0])+' - '+hr((+bh[0]+1)%24):'-']],
+    pay:Object.entries(md).sort((a,b)=>b[1].a-a[1].a).map(([k,o])=>[k,o.n,o.a.toFixed(2)]),
+    items:Object.entries(it).sort((a,b)=>b[1].a-a[1].a).map(([k,o])=>[k,+o.q.toFixed(3),o.a.toFixed(2),gross?(o.a/gross*100).toFixed(1)+'%':'0%']),
+    bills:l.map(b=>[b.no||'',dstr(b.time)+' '+tstr(b.time),b.mobile||'',b.mode||'Cash',b.items.map(i=>i.name+' x'+i.qty).join('; '),(+b.discount||0).toFixed(2),(+b.total).toFixed(2)])}}
+function tbl(head,rows,right){const t=document.createElement('table'),h=document.createElement('tr');
+  head.forEach((x,i)=>{const c=el('th',x);if(right.includes(i))c.className='r';h.append(c)});t.append(h);
+  rows.forEach(r=>{const tr=document.createElement('tr');r.forEach((v,i)=>{const c=el('td',String(v));if(right.includes(i))c.className='r';tr.append(c)});t.append(tr)});return t}
+function showReport(from,to){
+  const R=lastRep=calcReport(from,to), per=from===to?fd(from):fd(from)+' se '+fd(to);
+  const parts=[el('h2','Veena Traders'),el('p','Sale report: '+per+'  |  Banayi gayi: '+when(Date.now()))];
+  if(!R.l.length)parts.push(el('p','Is dauran koi bill nahi hua.'));
+  else parts.push(el('h3','Saar'),tbl(['Vivaran','Matra'],R.sum,[1]),el('h3','Payment ke hisaab se'),tbl(['Tareeka','Bill','Rakam (Rs)'],R.pay,[1,2]),
+    el('h3','Saaman ke hisaab se'),tbl(['Saaman','Matra','Rakam (Rs)','Hissa'],R.items,[1,2,3]),el('h3','Bill-wise'),tbl(['No','Samay','Mobile','Payment','Saaman','Disc','Kul'],R.bills,[5,6]));
+  $('repbody').replaceChildren(...parts);$('repview').hidden=false;$('repview').scrollTop=0}
+$('rgo').onclick=()=>{const f=$('rf').value,t=$('rt').value;if(!f||!t)return alert('Se aur Tak dono date chunein.');if(f>t)return alert('"Se" date "Tak" se pehle ki honi chahiye.');showReport(f,t)};
+$('rtoday').onclick=()=>{$('rf').value=$('rt').value=ymd(Date.now())};
+$('rweek').onclick=()=>{$('rt').value=ymd(Date.now());$('rf').value=ymd(Date.now()-6*864e5)};
+$('rmonth').onclick=()=>{const n=new Date();$('rf').value=ymd(new Date(n.getFullYear(),n.getMonth(),1));$('rt').value=ymd(Date.now())};
+$('rtoday').click();
+$('repclose').onclick=()=>{$('repview').hidden=true};
+$('reppdf').onclick=()=>window.print();
+$('repcsv').onclick=()=>{const R=lastRep;if(!R||!R.l.length)return alert('Is dauran koi bill nahi hai.');
+  dl('veena-report-'+R.from+(R.from===R.to?'':'_se_'+R.to)+'.csv',[['VEENA TRADERS - SALE REPORT'],['Period',R.from===R.to?fd(R.from):fd(R.from)+' se '+fd(R.to)],[],
+   ['SAAR'],['Vivaran','Matra'],...R.sum,[],['PAYMENT KE HISAAB SE'],['Tareeka','Bill','Rakam (Rs)'],...R.pay,[],
+   ['SAAMAN KE HISAAB SE'],['Saaman','Matra','Rakam (Rs)','Hissa'],...R.items,[],['BILL-WISE'],['Bill No','Samay','Mobile','Payment','Saaman','Discount (Rs)','Kul rakam (Rs)'],...R.bills,['','','','','KUL','',R.tot.toFixed(2)]])};
 $('hclear').onclick=()=>{$('hd').value=$('hn').value='';renderHist()};
 $('mgsave').onclick=()=>{const v=$('mgwa').value.trim();if(!/^[6-9]\d{9}$/.test(v))return alert('10 ank ka sahi number likhein.');localStorage.setItem('veena_mgr_wa',v);if(fs)fs.doc('meta/settings').set({mgrWa:v},{merge:true});alert('Manager ka number save ho gaya.')};
 $('mgwa').value=localStorage.getItem('veena_mgr_wa')||'';
