@@ -1,8 +1,8 @@
-const $=id=>document.getElementById(id), KEY='veena';
+const $=id=>document.getElementById(id), CLOUD=!!(window.VEENA_FIREBASE&&window.VEENA_FIREBASE.apiKey&&window.firebase), KEY=CLOUD?'veena_cache':'veena';
 let db={products:[],bills:[],cart:[]}, canSave=true, scanner=null, editing=null, last='', lastAt=0, pic=null, newEmb=null, net=null, role=null;
 try{const s=localStorage.getItem(KEY); if(s) db=JSON.parse(s)}catch(e){canSave=false;alert('Purana data nahi khul paaya. Naya data save nahi hoga.')}
-function fix(){db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=db.billNo||db.bills.length;db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null})}fix();
-function store(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Data save nahi hua! Jagah bhar gayi hai, backup lekar purani photos hatayein.')}}
+function fix(){db.products=db.products||[];db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=Math.max(db.billNo||0,...db.bills.map(b=>b.no||0));db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null;if(p.stock<0)p.stock=0})}fix();
+function store(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(CLOUD?{cart:db.cart,billNo:db.billNo}:db))}catch(e){alert('Data save nahi hua! Jagah bhar gayi hai, backup lekar purani photos hatayein.')}}
 const fmt=n=>'Rs '+(+n).toFixed(2), sum=()=>db.cart.reduce((t,i)=>t+i.price*i.qty,0), disc=()=>Math.max(0,parseFloat($('disc').value)||0), total=()=>Math.max(0,sum()-disc());
 const byId=i=>db.products.find(p=>p.id===i.pid)||db.products.find(p=>p.name===i.name);
 function el(tag,text,fn){const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;return e}
@@ -43,9 +43,10 @@ function renderStock(){
     const sm=el('small','Rate '+p.price+(p.code?' | '+p.code:'')+'  |  '+(p.stock===null?'Ginti nahi':p.stock===0?'KHATAM':'Stock: '+p.stock));
     if(p.stock!==null&&p.stock<=5)sm.className='low';info.append(document.createElement('br'),sm);
     const sb=el('button','Stock',()=>{const v=prompt(p.name+' ka naya stock (khaali = ginti nahi)',p.stock??'');if(v===null)return;
-      if(v.trim()===''){p.stock=null}else if(parseFloat(v)>=0){p.stock=parseFloat(v)}else return alert('Sahi number likhein.');render()});
+      if(v.trim()===''){p.stock=null}else if(parseFloat(v)>=0){p.stock=parseFloat(v)}else return alert('Sahi number likhein.');if(fs)fs.collection('products').doc(String(p.id)).update({stock:p.stock}).catch(e=>alert(e.message));render()});
     r.append(im,info,sb,el('button','Edit',()=>edit(p)));return r}));}
-function renderHome(){
+function hasLegacy(){try{const L=JSON.parse(localStorage.getItem('veena')||'null');return !!(L&&((L.products||[]).length||(L.bills||[]).length))}catch(e){return false}}
+function renderHome(){$('migrate').hidden=!(fs&&!localStorage.getItem('veena_migrated')&&hasLegacy());
   const td=new Date().toDateString(), now=Date.now(), B=db.bills, tb=B.filter(b=>new Date(b.time).toDateString()===td);
   const qty=l=>l.reduce((t,b)=>t+b.items.reduce((s,i)=>s+i.qty,0),0), tot=l=>l.reduce((t,b)=>t+b.total,0);
   const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-(6-k));const l=B.filter(b=>new Date(b.time).toDateString()===d.toDateString());
@@ -74,9 +75,9 @@ $('save').onclick=()=>{
   if(code&&db.products.some(p=>p!==editing&&p.code===code))return alert('Yeh barcode pehle se hai.');
   const p=editing||{id:Date.now(),embs:[]};Object.assign(p,{name,price,code,stock:st===''?null:parseFloat(st)});
   if(pic)p.img=pic;if(newEmb)p.embs=[...p.embs,newEmb].slice(-2);
-  if(!editing)db.products.push(p);
+  if(!editing&&!fs)db.products.push(p);if(fs)fs.collection('products').doc(String(p.id)).set(cdoc(p)).catch(e=>alert('Cloud mein save nahi hua: '+e.message));
   clearForm();render();$('savemsg').textContent=name+' save ho gaya.'};
-$('del').onclick=()=>{if(editing&&confirm(editing.name+' hatayein?')){db.products.splice(db.products.indexOf(editing),1);clearForm();render()}};
+$('del').onclick=()=>{if(editing&&confirm(editing.name+' hatayein?')){if(fs)fs.collection('products').doc(String(editing.id)).delete().catch(e=>alert(e.message));db.products.splice(db.products.indexOf(editing),1);clearForm();render()}};
 // ---- scanner ----
 function found(code){
   if(code===last&&Date.now()-lastAt<2500)return;last=code;lastAt=Date.now();
@@ -147,11 +148,11 @@ $('print').onclick=()=>{
   if(!db.cart.length)return alert('Bill khaali hai.');
   const mobile=$('mob').value.trim();
   if(!/^[6-9]\d{9}$/.test(mobile))return alert('Grahak ka sahi 10 ank ka mobile number likhein.');
-  const b={no:(db.billNo||0)+1,time:Date.now(),total:total(),discount:disc(),mode,mobile,by:role,items:db.cart.map(i=>({...i}))};
+  const b={no:Math.max(db.billNo||0,...db.bills.map(x=>x.no||0))+1,time:Date.now(),total:total(),discount:disc(),mode,mobile,by:role,items:db.cart.map(i=>({...i}))};
   printText(receipt(b));
   setTimeout(()=>{if(confirm('Bill print ho gaya? OK dabane par bill save hoga aur stock kam hoga.')){
     db.cart.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)p.stock=Math.max(0,+(p.stock-i.qty).toFixed(3))});
-    db.billNo=b.no;db.bills.push(b);db.cart=[];$('disc').value='';$('mob').value='';mode='Cash';paintModes();custInfo();render();showDone(b)}},1500)};
+    db.billNo=b.no;if(fs){const bt=fs.batch();bt.set(fs.collection('bills').doc(b.time+'-'+Math.random().toString(36).slice(2,6)),JSON.parse(JSON.stringify(b)));b.items.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)bt.update(fs.collection('products').doc(String(p.id)),{stock:firebase.firestore.FieldValue.increment(-i.qty)})});bt.commit().catch(e=>alert('Bill cloud mein save nahi hua: '+e.message))}else db.bills.push(b);db.cart=[];$('disc').value='';$('mob').value='';mode='Cash';paintModes();custInfo();render();showDone(b)}},1500)};
 // ---- payment history (manager) ----
 function renderHist(){
   const d=$('hd').value,n=$('hn').value.replace(/\D/g,'');
@@ -172,22 +173,53 @@ function histRow(b){
   h.onclick=()=>{det.hidden=!det.hidden};r.append(h,det);return r}
 $('hd').oninput=$('hd').onchange=$('hn').oninput=renderHist;
 $('hclear').onclick=()=>{$('hd').value=$('hn').value='';renderHist()};
-$('mgsave').onclick=()=>{const v=$('mgwa').value.trim();if(!/^[6-9]\d{9}$/.test(v))return alert('10 ank ka sahi number likhein.');localStorage.setItem('veena_mgr_wa',v);alert('Manager ka number save ho gaya.')};
+$('mgsave').onclick=()=>{const v=$('mgwa').value.trim();if(!/^[6-9]\d{9}$/.test(v))return alert('10 ank ka sahi number likhein.');localStorage.setItem('veena_mgr_wa',v);if(fs)fs.doc('meta/settings').set({mgrWa:v},{merge:true});alert('Manager ka number save ho gaya.')};
 $('mgwa').value=localStorage.getItem('veena_mgr_wa')||'';
 $('backup').onclick=()=>{if(window.Android)return Android.backup(JSON.stringify(db));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='veena-backup.json';a.click()};
-$('restore').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.products)||!Array.isArray(d.bills))throw 0;if(confirm('Abhi ka data badal jayega. Theek hai?')){db={cart:[],...d};fix();canSave=true;render()}}catch(x){alert('Yeh backup file sahi nahi hai.')}};
+$('restore').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.products)||!Array.isArray(d.bills))throw 0;if(confirm('Abhi ka data badal jayega. Theek hai?')){if(fs){uploadAll(d).then(()=>alert('Backup cloud par chadh gaya.')).catch(e=>alert(e.message))}else{db={cart:[],...d};fix();canSave=true;render()}}}catch(x){alert('Yeh backup file sahi nahi hai.')}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 // ---- login ----
-const PK='veena_pin', DEFAULT_PIN='1234', getPin=()=>localStorage.getItem(PK)||DEFAULT_PIN;
+const PK='veena_pin';let pinHash=localStorage.getItem('veena_pinh');
+async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('veena:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'plain:'+s}}
+async function pinOk(v){if(pinHash)return(await sha(v))===pinHash;return v===(localStorage.getItem(PK)||'1234')}
 function enter(r){role=r;sessionStorage.setItem('veena_role',r);document.body.classList.toggle('staff',r==='staff');
   $('login').hidden=true;$('hdr').hidden=false;$('app').hidden=false;$('nav').hidden=r!=='manager';$('pin').value='';show(r==='manager'?'home':'bill')}
 function leave(){stop();sessionStorage.removeItem('veena_role');role=null;$('app').hidden=true;$('hdr').hidden=true;$('nav').hidden=true;$('login').hidden=false;$('pinbox').hidden=true;$('pinmsg').textContent=''}
 $('asStaff').onclick=()=>enter('staff');
 $('asMgr').onclick=()=>{$('pinbox').hidden=false;$('pin').focus()};
 $('pinBack').onclick=()=>{$('pinbox').hidden=true;$('pin').value='';$('pinmsg').textContent=''};
-$('pinGo').onclick=()=>{if($('pin').value===getPin())enter('manager');else{$('pinmsg').textContent='PIN galat hai.';$('pin').value=''}};
+$('pinGo').onclick=async()=>{if(await pinOk($('pin').value))enter('manager');else{$('pinmsg').textContent='PIN galat hai.';$('pin').value=''}};
 $('pin').onkeydown=e=>{if(e.key==='Enter')$('pinGo').click()};
 $('logout').onclick=()=>{if(db.cart.length&&!confirm('Bill adhoora hai. Phir bhi logout karein?'))return;leave()};
-$('setpin').onclick=()=>{if(role!=='manager')return;const p=$('newpin').value.trim();if(!/^\d{4,}$/.test(p))return alert('PIN kam se kam 4 ank ka hona chahiye.');localStorage.setItem(PK,p);$('newpin').value='';alert('Naya PIN save ho gaya.')};
+$('setpin').onclick=async()=>{if(role!=='manager')return;const p=$('newpin').value.trim();if(!/^\d{4,}$/.test(p))return alert('PIN kam se kam 4 ank ka hona chahiye.');pinHash=await sha(p);localStorage.setItem('veena_pinh',pinHash);localStorage.removeItem(PK);if(fs)fs.doc('meta/settings').set({pinHash},{merge:true});$('newpin').value='';alert('Naya PIN save ho gaya.')};
+
+// ---- cloud (Firebase) ----
+let fs=null;
+const cdoc=p=>JSON.parse(JSON.stringify({name:p.name,price:p.price,code:p.code||'',stock:p.stock===undefined?null:p.stock,img:p.img||null,embs:(p.embs||[]).map(v=>({v}))}));
+function setStat(t){const e=$('cstat');if(e)e.textContent=t}
+async function uploadAll(d){
+  const ops=[];(d.products||[]).forEach((p,i)=>ops.push(['products',String(p.id||Date.now()+i),cdoc(p)]));
+  (d.bills||[]).forEach((b,i)=>ops.push(['bills',(b.time||Date.now())+'-m'+i,JSON.parse(JSON.stringify(b))]));
+  for(let i=0;i<ops.length;i+=400){const bt=fs.batch();ops.slice(i,i+400).forEach(([c,id,x])=>bt.set(fs.collection(c).doc(id),x));await bt.commit()}
+  return ops.length}
+$('migBtn').onclick=async()=>{
+  const L=JSON.parse(localStorage.getItem('veena')||'null');if(!L||!fs)return;const b=$('migBtn');b.disabled=true;b.textContent='Bhej raha hoon...';
+  try{const n=await uploadAll(L),st={},op=localStorage.getItem(PK),w=localStorage.getItem('veena_mgr_wa');
+    if(op)st.pinHash=await sha(op);if(w)st.mgrWa=w;if(Object.keys(st).length)await fs.doc('meta/settings').set(st,{merge:true});
+    localStorage.setItem('veena_migrated','1');alert(n+' cheezein cloud par chali gayi. Ab sab phone par dikhengi.');render()}
+  catch(e){alert('Nahi gaya: '+e.message+'. Internet check karke dobara dabayein.')}
+  b.disabled=false;b.textContent='Cloud par bhejein'};
+function cloudInit(){
+  if(!CLOUD){setStat('(cloud band)');return}
+  firebase.initializeApp(window.VEENA_FIREBASE);fs=firebase.firestore();
+  fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  fs.collection('products').onSnapshot(s=>{
+    db.products=s.docs.map(d=>{const x=d.data();return{...x,id:Number(d.id),embs:(x.embs||[]).map(e=>e.v)}});fix();
+    setStat(s.metadata.fromCache?'○ Offline':'● Online');render()},()=>setStat('○ Offline'));
+  fs.collection('bills').orderBy('time','desc').limit(500).onSnapshot(s=>{db.bills=s.docs.map(d=>({...d.data(),id:d.id})).reverse();fix();render()},()=>{});
+  fs.doc('meta/settings').onSnapshot(s=>{const x=s.data()||{};
+    if(x.pinHash){pinHash=x.pinHash;localStorage.setItem('veena_pinh',pinHash)}
+    if(x.mgrWa){localStorage.setItem('veena_mgr_wa',x.mgrWa);$('mgwa').value=x.mgrWa}},()=>{})}
+cloudInit();
 const saved=sessionStorage.getItem('veena_role');if(saved)enter(saved);
 window.__veena=1;

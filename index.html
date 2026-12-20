@@ -83,9 +83,9 @@ body.staff #list,body.staff #nav{display:none}
 <button class="p role" id="asMgr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span><b>Manager</b><small>Poora control: stock, product, payments</small></span></button>
 <button class="role" id="asStaff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><span><b>Staff</b><small>Sirf billing</small></span></button>
 <div id="pinbox" hidden><label for="pin">Manager PIN</label><input id="pin" type="password" inputmode="numeric" placeholder="••••"><small id="pinmsg"></small><div class="row"><button id="pinBack">Peeche</button><button class="p" id="pinGo">Login</button></div></div></div>
-<header id="hdr" hidden><img src="logo.png" alt="" class="hl"><span><small>Veena Traders</small><b id="ttl">Home</b></span><button id="logout">Logout</button></header>
+<header id="hdr" hidden><img src="logo.png" alt="" class="hl"><span><small>Veena Traders <i id="cstat" style="font-style:normal"></i></small><b id="ttl">Home</b></span><button id="logout">Logout</button></header>
 <main id="app" hidden>
-<section class="tab" id="t-home" hidden><div class="cards" id="cards"></div>
+<section class="tab" id="t-home" hidden><div id="migrate" class="card0" hidden><b>Purana data cloud par bhejein</b><p>Is phone mein purane product aur bill hain. Ek baar bhej dein, phir har phone par dikhenge.</p><button class="p" id="migBtn" style="width:100%">Cloud par bhejein</button></div><div class="cards" id="cards"></div>
 <h3>Pichhle 7 din ki sale</h3><div class="bars" id="bars"></div>
 <h3>Sabse zyada bikne wale (30 din)</h3><div id="top"></div>
 <h3>Dhyan dein</h3><div id="alerts"></div>
@@ -115,4 +115,5 @@ body.staff #list,body.staff #nav{display:none}
 <button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Payments</button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
-<script src="app.js?v=8"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>
+<script src="firebase-config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="app.js?v=10"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>
