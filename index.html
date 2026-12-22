@@ -78,6 +78,11 @@ body.staff #list,body.staff #nav{display:none}
 .tag{display:inline-block;border-radius:8px;padding:1px 8px;font-size:12px;font-weight:700;background:#fdecc8;color:#8a5a00}.tag.late{background:#fbdcd8;color:#a1281c}.tag.ok{background:#d9f0e2;color:#1f6b3f}
 .pill{display:flex;gap:6px;overflow-x:auto;margin:6px 0}.pill button{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap}.pill .p{color:#fff}
 #uhist p{border-top:1px dashed var(--line);margin:4px 0;padding-top:4px;font-size:14px}
+.pf{display:inline-block;border-radius:8px;padding:1px 8px;font-size:12px;font-weight:700}.pf.g{background:#d9f0e2;color:#1f6b3f}.pf.r{background:#fbdcd8;color:#a1281c}
+.sup{background:var(--card);border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 2px rgba(60,20,30,.06)}.sup b{font:700 17px Georgia,serif}.sup p{border-top:1px dashed var(--line);margin:6px 0 0;padding-top:6px;display:flex;justify-content:space-between;gap:8px}
+.sup .row{margin-top:10px}.sup input{width:80px;min-height:38px;margin:0;padding:4px 8px;text-align:right}
+#pdfrec{max-width:380px;margin:0 auto;padding:16px;font:14px system-ui;color:#000}#pdfrec img{width:90px;display:block;margin:0 auto}#pdfrec h2{text-align:center;font:700 22px Georgia,serif;margin:4px 0;color:#a3002a}
+#pdfrec table{width:100%;border-collapse:collapse}#pdfrec td{padding:5px 2px;border-bottom:1px dashed #bbb;vertical-align:top}#pdfrec .r{text-align:right}#pdfrec .t td{font-weight:700;font-size:17px;border-bottom:0}#pdfrec p{text-align:center;margin:6px 0}
 /* splash */
 #splash{position:fixed;inset:0;z-index:99;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:so .5s ease 1.4s forwards}
 #splash img{width:200px;max-width:55vw}#splash b{font:700 26px Georgia,serif;color:var(--c);margin-top:14px}
@@ -87,7 +92,7 @@ body.staff #list,body.staff #nav{display:none}
 #repbar{position:sticky;top:0;display:flex;gap:8px;background:#fff;padding:10px 0;border-bottom:1px solid var(--line);z-index:2}
 #repbody{max-width:640px;margin:auto}#repbody h2{font:700 24px Georgia,serif;color:var(--c);margin:14px 0 2px}#repbody h3{font-size:17px;margin:18px 0 6px}
 #repbody table{width:100%;border-collapse:collapse;font-size:14px}#repbody th{background:#f6e9ec;text-align:left;padding:8px}#repbody td{padding:8px;border-bottom:1px solid #eee;vertical-align:top}#repbody .r{text-align:right;font-variant-numeric:tabular-nums}
-@media print{body>*:not(#repview){display:none!important}#repview{position:static!important;overflow:visible!important}#repbar{display:none!important}}
+@media print{body>*:not(#repview):not(#pdfrec){display:none!important}#repview{position:static!important;overflow:visible!important}#repbar{display:none!important}body.pdfmode #repview{display:none!important}body.pdfmode #pdfrec{display:block!important;position:static}}
 </style></head><body>
 <div id="splash"><img src="logo.png" alt=""><b>Veena Traders</b></div>
 <div id="login"><img src="logo.png" alt="Veena Traders" class="lg"><h1>Veena Traders</h1><p>Billing aur stock ka hisaab</p>
@@ -97,7 +102,7 @@ body.staff #list,body.staff #nav{display:none}
 <header id="hdr" hidden><img src="logo.png" alt="" class="hl"><span><small>Veena Traders <i id="cstat" style="font-style:normal"></i></small><b id="ttl">Home</b></span><button id="logout">Logout</button></header>
 <main id="app" hidden>
 <section class="tab" id="t-home" hidden><div id="migrate" class="card0" hidden><b>Purana data cloud par bhejein</b><p>Is phone mein purane product aur bill hain. Ek baar bhej dein, phir har phone par dikhenge.</p><button class="p" id="migBtn" style="width:100%">Cloud par bhejein</button></div><div class="cards" id="cards"></div>
-<div class="row"><button id="gohist">Payment history dekhein</button><button id="goudh" class="p">Udhaar dekhein</button></div>
+<div class="row"><button id="goprof" class="p">Munafa ka hisaab</button></div><div class="row"><button id="gohist">Payment history dekhein</button><button id="goudh" class="p">Udhaar dekhein</button></div>
 <h3>Sale ki report</h3><div class="card0"><div class="row"><div><label for="rf">Se</label><input id="rf" type="date"></div><div><label for="rt">Tak</label><input id="rt" type="date"></div></div>
 <div class="row"><button id="rtoday">Aaj</button><button id="rweek">7 din</button><button id="rmonth">Is mahine</button></div><button class="p" id="rgo" style="width:100%">Report banayein</button></div>
 <h3>Pichhle 7 din ki sale</h3><div class="bars" id="bars"></div>
@@ -113,10 +118,10 @@ body.staff #list,body.staff #nav{display:none}
 <div class="card0"><input id="disc" type="number" inputmode="decimal" placeholder="Discount (Rs)"><input id="mob" type="tel" inputmode="numeric" maxlength="10" placeholder="Grahak ka mobile number (10 ank)"><small id="cinfo"></small>
 <div class="row" id="modes"><button data-m="Cash">Cash</button><button data-m="UPI">UPI</button><button data-m="Card">Card</button></div></div>
 <div class="checkout"><div class="tl"><span>Kul rakam</span><div class="total" id="total"></div></div><div class="row"><button id="clear">Khaali karein</button><button class="p" id="print">Print karein</button></div></div><div id="done" hidden></div></section>
-<section class="tab" id="t-stock" hidden><input id="sq" placeholder="Saaman dhoondhein"><button id="sexp" style="width:100%;margin-top:6px">Stock ki Excel file download karein</button><p id="ssum"></p><div id="slist"></div></section>
+<section class="tab" id="t-stock" hidden><input id="sq" placeholder="Saaman dhoondhein"><button class="p" id="goreorder" style="width:100%;margin-top:6px">Maal mangwane ki list banayein</button><button id="sexp" style="width:100%;margin-top:6px">Stock ki Excel file download karein</button><p id="ssum"></p><div id="slist"></div></section>
 <section class="tab" id="t-add" hidden><h3 id="addh">Naya product jodein</h3>
 <button class="p" id="scan2" style="width:100%">Camera chalu karein (barcode / photo)</button><div id="reader2"></div>
-<div class="card0"><input id="name" placeholder="Naam (English mein, jaise Sugar 1kg)"><input id="price" type="number" inputmode="decimal" placeholder="Rate (Rs)"><input id="code" placeholder="Barcode (ho to)"><input id="stock" type="number" inputmode="decimal" placeholder="Stock mein kitna hai (khaali = ginti nahi)">
+<div class="card0"><input id="name" placeholder="Naam (English mein, jaise Sugar 1kg)"><input id="price" type="number" inputmode="decimal" placeholder="Bechne ka rate (Rs)"><input id="cost" type="number" inputmode="decimal" placeholder="Kharid ka rate (Rs) - munafa ke liye"><input id="supp" placeholder="Supplier ka naam (ho to)"><input id="rl" type="number" inputmode="decimal" placeholder="Itna bachne par alert (khaali = 5)"><input id="code" placeholder="Barcode (ho to)"><input id="stock" type="number" inputmode="decimal" placeholder="Stock mein kitna hai (khaali = ginti nahi)">
 <div class="row"><button id="snap">Photo lein</button><input type="file" id="file" accept="image/*"></div><img id="prev" hidden></div>
 <div class="row"><button class="p" id="save">Product save karein</button><button id="del">Hatayein</button></div><button id="newform" style="width:100%">Form saaf karein</button><p id="savemsg"></p></section>
 <section class="tab" id="t-hist" hidden><h3>Payment history</h3><div class="card0"><label for="hd">Date</label><input id="hd" type="date"><input id="hn" type="tel" inputmode="numeric" placeholder="Grahak ka mobile number (poora ya aakhri ank)"><button id="hclear" style="width:100%">Filter hatayein</button><button class="p" id="hexp" style="width:100%;margin-top:8px">Ye list Excel file mein download karein</button></div><p id="hsum"></p><div id="hlist"></div></section>
@@ -132,8 +137,14 @@ body.staff #list,body.staff #nav{display:none}
 <div class="row"><button id="ucancel">Raddh karein</button><button class="p" id="usave">Save karein</button></div></div>
 <div class="pill" id="ufil"><button data-f="all" class="p">Sab</button><button data-f="late">Der ho gayi</button><button data-f="today">Aaj/kal</button><button data-f="none">Tarikh nahi</button><button data-f="done">Chuka diya</button></div>
 <input id="usq" placeholder="Naam ya mobile se dhoondhein"><div id="ulist"></div></section>
+<section class="tab" id="t-ord" hidden><h3>Maal mangwane ki list</h3><p id="ordsum"></p><div id="ordlist"></div><div class="row"><button id="ordback">Stock par wapas</button><button class="p" id="ordall">Poori list WhatsApp par</button></div></section>
+<section class="tab" id="t-prof" hidden><h3>Munafa ka hisaab</h3><div class="card0"><div class="row"><div><label for="pf">Se</label><input id="pf" type="date"></div><div><label for="pt">Tak</label><input id="pt" type="date"></div></div>
+<div class="row"><button id="p7">7 din</button><button id="p30">30 din</button><button id="pm">Is mahine</button></div></div>
+<div class="cards" id="pcards"></div><h3>Saaman ke hisaab se munafa</h3><div id="plist"></div>
+<p><small>Munafa sirf un saaman ka dikhta hai jinka "Kharid ka rate" bhara hai. Baaki "Rate nahi bhara" mein ginte hain.</small></p></section>
 </main>
 <div id="repview" hidden><div id="repbar"><button id="repclose">Band karein</button><button id="repcsv">Excel</button><button class="p" id="reppdf">PDF / Print</button></div><div id="repbody"></div></div>
+<div id="pdfrec" hidden></div>
 <nav id="nav" hidden>
 <button data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
 <button data-t="bill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Billing</button>
@@ -144,4 +155,4 @@ body.staff #list,body.staff #nav{display:none}
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
 <script>window.addEventListener('error',function(e){var t=e.target;window.__err=(t&&t.src)?'file load nahi hui: '+t.src.split('/').pop().split('?')[0]:(e.message||'')+' (line '+e.lineno+')'},true)</script>
 <script src="firebase-config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js?v=14"></script><script>if(!window.__veena)alert(window.__err?"App mein dikkat: "+window.__err:"app.js nayi nahi hai ya load nahi hui. GitHub par app.js dobara upload karein.")</script></body></html>
+<script src="app.js?v=15"></script><script>if(!window.__veena)alert(window.__err?"App mein dikkat: "+window.__err:"app.js nayi nahi hai ya load nahi hui. GitHub par app.js dobara upload karein.")</script></body></html>

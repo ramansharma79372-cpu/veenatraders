@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), CLOUD=!!(window.VEENA_FIREBASE&&window.VEENA_FIREBASE.apiKey&&window.firebase), KEY=CLOUD?'veena_cache':'veena';
 let db={products:[],bills:[],cart:[]}, canSave=true, scanner=null, editing=null, last='', lastAt=0, pic=null, newEmb=null, net=null, role=null;
 try{const s=localStorage.getItem(KEY); if(s) db=JSON.parse(s)}catch(e){canSave=false;alert('Purana data nahi khul paaya. Naya data save nahi hoga.')}
-function fix(){db.udhaar=db.udhaar||[];db.products=db.products||[];db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=Math.max(db.billNo||0,...db.bills.map(b=>b.no||0));db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null;if(p.stock<0)p.stock=0})}fix();
+function fix(){db.suppliers=db.suppliers||{};db.udhaar=db.udhaar||[];db.products=db.products||[];db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=Math.max(db.billNo||0,...db.bills.map(b=>b.no||0));db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null;if(p.stock<0)p.stock=0})}fix();
 function store(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(CLOUD?{cart:db.cart,billNo:db.billNo}:db))}catch(e){alert('Data save nahi hua! Jagah bhar gayi hai, backup lekar purani photos hatayein.')}}
 const fmt=n=>'Rs '+(+n).toFixed(2), sum=()=>db.cart.reduce((t,i)=>t+i.price*i.qty,0), disc=()=>Math.max(0,parseFloat($('disc').value)||0), total=()=>Math.max(0,sum()-disc());
 const byId=i=>db.products.find(p=>p.id===i.pid)||db.products.find(p=>p.name===i.name);
@@ -12,12 +12,12 @@ function add(p){const i=db.cart.find(c=>c.pid===p.id);i?i.qty++:db.cart.push({pi
 function show(t){
   if(role!=='manager')t='bill';stop();
   document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!=='t-'+t);
-  $('ttl').textContent={home:'Home',bill:'Billing',stock:'Stock',add:'Product',hist:'Payments',udh:'Udhaar'}[t];
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('ttl').textContent={home:'Home',bill:'Billing',stock:'Stock',add:'Product',hist:'Payments',udh:'Udhaar',ord:'Maal ki list',prof:'Munafa'}[t];
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t||(t==='ord'&&b.dataset.t==='stock')||(t==='prof'&&b.dataset.t==='home')));
   render();window.scrollTo(0,0)}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 // ---- render ----
-function render(){renderBill();if(role==='manager'){renderHome();renderStock();renderHist();renderUdh()}store()}
+function render(){renderBill();if(role==='manager'){renderHome();renderStock();renderHist();renderUdh();renderOrd();renderProf()}store()}
 function renderBill(){
   const q=$('q').value.toLowerCase();
   $('list').replaceChildren(...db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q)).slice(0,30).map(p=>{
@@ -32,6 +32,7 @@ function renderBill(){
     const qty=el('button','Qty',()=>{const v=parseFloat(prompt('Quantity (jaise 0.5)',i.qty));if(v>0){i.qty=v;render()}});
     minus.className=plus.className=qty.className='n';r.append(info,minus,plus,qty);return r}));
   $('total').textContent=fmt(total())}
+const lvl=p=>(p.rl===null||p.rl===undefined)?5:p.rl;
 function renderStock(){
   const q=$('sq').value.toLowerCase(), tr=db.products.filter(p=>p.stock!==null);
   $('ssum').textContent=db.products.length+' product | stock ki keemat '+fmt(tr.reduce((t,p)=>t+p.price*p.stock,0));
@@ -41,7 +42,7 @@ function renderStock(){
     const im=p.img?img(p.img,'simg'):el('div','');if(!p.img)im.className='simg';
     const info=el('div',p.name);info.className='info';
     const sm=el('small','Rate '+p.price+(p.code?' | '+p.code:'')+'  |  '+(p.stock===null?'Ginti nahi':p.stock===0?'KHATAM':'Stock: '+p.stock));
-    if(p.stock!==null&&p.stock<=5)sm.className='low';info.append(document.createElement('br'),sm);
+    if(p.stock!==null&&p.stock<=lvl(p))sm.className='low';info.append(document.createElement('br'),sm);
     const sb=el('button','Stock',()=>{const v=prompt(p.name+' ka naya stock (khaali = ginti nahi)',p.stock??'');if(v===null)return;
       if(v.trim()===''){p.stock=null}else if(parseFloat(v)>=0){p.stock=parseFloat(v)}else return alert('Sahi number likhein.');if(fs)fs.collection('products').doc(String(p.id)).update({stock:p.stock}).catch(e=>alert(e.message));render()});
     r.append(im,info,sb,el('button','Edit',()=>edit(p)));return r}));}
@@ -51,7 +52,7 @@ function renderHome(){$('migrate').hidden=!(fs&&!localStorage.getItem('veena_mig
   const qty=l=>l.reduce((t,b)=>t+b.items.reduce((s,i)=>s+i.qty,0),0), tot=l=>l.reduce((t,b)=>t+b.total,0);
   const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-(6-k));const l=B.filter(b=>new Date(b.time).toDateString()===d.toDateString());
     return{n:d.toLocaleDateString('en-IN',{weekday:'short'}),v:tot(l)}});
-  const tr=db.products.filter(p=>p.stock!==null), out=tr.filter(p=>p.stock===0), low=tr.filter(p=>p.stock>0&&p.stock<=5);
+  const tr=db.products.filter(p=>p.stock!==null), out=tr.filter(p=>p.stock===0), low=tr.filter(p=>p.stock>0&&p.stock<=lvl(p));
   const C=[['Aaj ki sale',fmt(tot(tb))],['Aaj ke bill',tb.length],['Aaj bika saaman',qty(tb)],['7 din ki sale',fmt(days.reduce((t,d)=>t+d.v,0))],
     ['Kul product',db.products.length],['Stock ki keemat',fmt(tr.reduce((t,p)=>t+p.price*p.stock,0))],['Kam stock',low.length],['Khatam stock',out.length],['Cash (aaj)',fmt(tot(tb.filter(b=>(b.mode||'Cash')==='Cash')))],['UPI/Card (aaj)',fmt(tot(tb.filter(b=>(b.mode||'Cash')!=='Cash')))]];
   $('cards').replaceChildren(...C.map(([a,b])=>{const c=el('div','');c.className='card';c.append(el('small',a),el('b',String(b)));return c}));
@@ -65,15 +66,16 @@ function renderHome(){$('migrate').hidden=!(fs&&!localStorage.getItem('veena_mig
   $('alerts').replaceChildren(...(al.length?al.map(t=>el('p',t)):[el('p','Sab stock theek hai.')]));}
 // ---- product form ----
 function prev(src){$('prev').hidden=!src;if(src)$('prev').src=src}
-function clearForm(){editing=null;pic=null;newEmb=null;['name','price','code','stock'].forEach(k=>$(k).value='');prev(null);$('addh').textContent='Naya product jodein'}
-function edit(p){clearForm();editing=p;$('name').value=p.name;$('price').value=p.price;$('code').value=p.code;$('stock').value=p.stock??'';prev(p.img);$('addh').textContent='Product badlein: '+p.name;$('savemsg').textContent='';show('add')}
+function clearForm(){editing=null;pic=null;newEmb=null;['name','price','code','stock','cost','supp','rl'].forEach(k=>$(k).value='');prev(null);$('addh').textContent='Naya product jodein'}
+function edit(p){clearForm();editing=p;$('name').value=p.name;$('price').value=p.price;$('code').value=p.code;$('stock').value=p.stock??'';$('cost').value=p.cost??'';$('supp').value=p.supplier||'';$('rl').value=p.rl??'';prev(p.img);$('addh').textContent='Product badlein: '+p.name;$('savemsg').textContent='';show('add')}
 $('newform').onclick=()=>{clearForm();$('savemsg').textContent=''};
 $('save').onclick=()=>{
   const name=$('name').value.trim(),price=parseFloat($('price').value),code=$('code').value.trim(),st=$('stock').value.trim();
   if(!name||!(price>0))return alert('Naam aur sahi rate bharein.');
   if(st!==''&&!(parseFloat(st)>=0))return alert('Stock sahi bharein.');
   if(code&&db.products.some(p=>p!==editing&&p.code===code))return alert('Yeh barcode pehle se hai.');
-  const p=editing||{id:Date.now(),embs:[]};Object.assign(p,{name,price,code,stock:st===''?null:parseFloat(st)});
+  const p=editing||{id:Date.now(),embs:[]};const cs=$('cost').value.trim(),rlv=$('rl').value.trim();if(cs!==''&&!(parseFloat(cs)>=0))return alert('Kharid ka rate sahi bharein.');if(rlv!==''&&!(parseFloat(rlv)>=0))return alert('Alert wali ginti sahi bharein.');
+  Object.assign(p,{name,price,code,stock:st===''?null:parseFloat(st),cost:cs===''?null:parseFloat(cs),supplier:$('supp').value.trim(),rl:rlv===''?null:parseFloat(rlv)});
   if(pic)p.img=pic;if(newEmb)p.embs=[...p.embs,newEmb].slice(-2);
   if(!editing&&!fs)db.products.push(p);if(fs)fs.collection('products').doc(String(p.id)).set(cdoc(p)).catch(e=>alert('Cloud mein save nahi hua: '+e.message));
   clearForm();render();$('savemsg').textContent=name+' save ho gaya.'};
@@ -135,7 +137,7 @@ function receipt(b,dup){
   return t.replace(/[^\x00-\x7f]/g,'?')}
 function billMsg(b){return 'Veena Traders - Bill #'+(b.no||'-')+'\nDate: '+when(b.time)+'\nMobile: '+(b.mobile||'-')+'\n'+b.items.map(i=>i.name+' '+i.qty+' x '+i.price+' = '+(i.qty*i.price).toFixed(2)).join('\n')+(b.discount?'\nDiscount: '+(+b.discount).toFixed(2):'')+'\nTotal: '+fmt(b.total)+'\nPayment: '+(b.mode||'Cash')}
 function printText(t){if(window.printHook)return window.printHook(t);location.href='intent:base64,'+btoa(t)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;'}
-const wa=(n,b)=>window.open('https://wa.me/'+waNo(n)+'?text='+encodeURIComponent(billMsg(b)),'_blank');
+const wa=(n,b,nice)=>window.open('https://wa.me/'+waNo(n)+'?text='+encodeURIComponent(nice?niceMsg(b):billMsg(b)),'_blank');
 function custInfo(){const n=$('mob').value,l=n.length===10?db.bills.filter(b=>b.mobile===n):[];$('cinfo').textContent=l.length?'Purana grahak: '+l.length+' baar aaye, kul '+fmt(l.reduce((t,b)=>t+b.total,0)):''}
 $('mob').oninput=()=>{$('mob').value=$('mob').value.replace(/\D/g,'');custInfo()};
 function showDone(b){
@@ -143,7 +145,7 @@ function showDone(b){
   if(mg)d.append(el('button','Manager ko WhatsApp par bhejein',()=>wa(mg,b)));
   else{const i=document.createElement('input');i.type='tel';i.maxLength=10;i.placeholder='Manager ka WhatsApp number';
     d.append(i,el('button','Number save karein',()=>{if(/^[6-9]\d{9}$/.test(i.value)){localStorage.setItem('veena_mgr_wa',i.value);showDone(b)}else alert('10 ank ka sahi number likhein.')}))}
-  d.append(el('button','Grahak ko WhatsApp par bill bhejein',()=>wa(b.mobile,b)),el('button','Band karein',()=>{d.hidden=true}));d.scrollIntoView()}
+  d.append(el('button','Grahak ko WhatsApp par bill bhejein',()=>wa(b.mobile,b,true)),el('button','PDF raseed (logo ke saath)',()=>pdfBill(b)),el('button','Band karein',()=>{d.hidden=true}));d.scrollIntoView()}
 $('print').onclick=()=>{
   if(!db.cart.length)return alert('Bill khaali hai.');
   const mobile=$('mob').value.trim();
@@ -152,7 +154,7 @@ $('print').onclick=()=>{
   printText(receipt(b));
   setTimeout(()=>{if(confirm('Bill print ho gaya? OK dabane par bill save hoga aur stock kam hoga.')){
     db.cart.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)p.stock=Math.max(0,+(p.stock-i.qty).toFixed(3))});
-    db.billNo=b.no;if(fs){const bt=fs.batch();bt.set(fs.collection('bills').doc(b.time+'-'+Math.random().toString(36).slice(2,6)),JSON.parse(JSON.stringify(b)));b.items.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)bt.update(fs.collection('products').doc(String(p.id)),{stock:firebase.firestore.FieldValue.increment(-i.qty)})});bt.commit().catch(e=>alert('Bill cloud mein save nahi hua: '+e.message))}else db.bills.push(b);db.cart=[];$('disc').value='';$('mob').value='';mode='Cash';paintModes();custInfo();render();showDone(b)}},1500)};
+    db.billNo=b.no;if(fs){const bt=fs.batch();bt.set(fs.collection('bills').doc(b.time+'-'+Math.random().toString(36).slice(2,6)),JSON.parse(JSON.stringify(b)));b.items.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)bt.update(fs.collection('products').doc(String(p.id)),{stock:firebase.firestore.FieldValue.increment(-i.qty)})});bt.commit().catch(e=>alert('Bill cloud mein save nahi hua: '+e.message))}else db.bills.push(b);db.cart=[];$('disc').value='';$('mob').value='';mode='Cash';paintModes();custInfo();render();showDone(b);lowAfterBill(b.items)}},1500)};
 // ---- payment history (manager) ----
 function histFiltered(){const d=$('hd').value,n=$('hn').value.replace(/\D/g,'');return db.bills.slice().reverse().filter(b=>(!d||ymd(b.time)===d)&&(!n||(b.mobile||'').includes(n)))}
 function renderHist(){
@@ -170,7 +172,7 @@ function histRow(b){
   b.items.forEach(i=>det.append(el('p',i.name+'  '+i.qty+' x '+i.price+' = '+(i.qty*i.price).toFixed(2))));
   if(b.discount)det.append(el('p','Discount: '+(+b.discount).toFixed(2)));
   det.append(el('small','Bill banaya: '+(b.by==='staff'?'Staff':b.by==='manager'?'Manager':'-')));
-  const x=el('div','');x.className='row';x.append(el('button','Dobara print',()=>printText(receipt(b,true))),el('button','Grahak ko WhatsApp',()=>b.mobile?wa(b.mobile,b):alert('Is bill mein number nahi hai.')));det.append(x);
+  const x=el('div','');x.className='row';x.append(el('button','Dobara print',()=>printText(receipt(b,true))),el('button','Grahak ko WhatsApp',()=>b.mobile?wa(b.mobile,b,true):alert('Is bill mein number nahi hai.')),el('button','PDF raseed',()=>pdfBill(b)));det.append(x);
   h.onclick=()=>{det.hidden=!det.hidden};r.append(h,det);return r}
 $('hd').oninput=$('hd').onchange=$('hn').oninput=renderHist;
 
@@ -289,6 +291,73 @@ function renderUdh(){
     .sort((a,b)=>ord[udState(a)]-ord[udState(b)]||(a.promise||'9').localeCompare(b.promise||'9'));
   $('ulist').replaceChildren(...(l.length?l.map(udCard):[el('p','Koi udhaar nahi mila. Upar "Naya udhaar jodein" dabayein.')]))}
 $('gohist').onclick=()=>show('hist');$('goudh').onclick=()=>show('udh');
+
+// ================= MAAL KI LIST (low stock -> supplier-wise order list) =================
+function ordItems(){return db.products.filter(p=>p.stock!==null&&p.stock<=lvl(p)).map(p=>({p,need:Math.max(1,Math.ceil(lvl(p)*2-p.stock))}))}
+function ordGroups(){const g={};ordItems().forEach(o=>{const k=(o.p.supplier||'').trim()||'Supplier nahi bhara';(g[k]=g[k]||[]).push(o)});return g}
+function ordText(name,list){return 'Namaste'+(name&&name!=='Supplier nahi bhara'?' '+name:'')+', Veena Traders ko ye maal chahiye:\n'+list.map(o=>'- '+o.p.name+': '+(+o.need.toFixed(3))).join('\n')+'\nKripya kab tak mil jayega bataiye. Dhanyavaad.'}
+function renderOrd(){
+  if(!$('ordlist'))return;const g=ordGroups(),n=ordItems().length;
+  $('ordsum').textContent=n?n+' saaman ka stock kam hai. Jitna likha hai wo lagbhag 2 guna stock rakhne ke hisaab se hai, aap badal sakte hain.':'Abhi sab saaman ka stock theek hai.';
+  $('ordlist').replaceChildren(...Object.entries(g).map(([name,list])=>{
+    const c=el('div','');c.className='sup';c.append(el('b',name));
+    list.forEach(o=>{const row=el('p','');const l=el('span',o.p.name+'  (bacha: '+o.p.stock+')');const i=document.createElement('input');i.type='number';i.value=+o.need.toFixed(3);i.setAttribute('inputmode','decimal');
+      i.oninput=()=>{const v=parseFloat(i.value);o.need=v>0?v:0};row.append(l,i);c.append(row)});
+    const x=el('div','');x.className='row';
+    x.append(el('button','Is supplier ko WhatsApp',()=>{const l=list.filter(o=>o.need>0);if(!l.length)return alert('Koi matra nahi likhi.');
+      const sp=db.suppliers&&db.suppliers[name];let no=prompt('Supplier ka WhatsApp number (10 ank)',sp||'');if(no===null)return;no=no.trim();
+      if(!/^[6-9]\d{9}$/.test(no))return alert('10 ank ka sahi number likhein.');
+      if(name!=='Supplier nahi bhara'){db.suppliers=db.suppliers||{};db.suppliers[name]=no;if(fs)fs.doc('meta/settings').set({suppliers:db.suppliers},{merge:true});else store()}
+      window.open('https://wa.me/'+waNo(no)+'?text='+encodeURIComponent(ordText(name,l)),'_blank')}));
+    c.append(x);return c}))}
+$('goreorder').onclick=()=>show('ord');$('ordback').onclick=()=>show('stock');
+$('ordall').onclick=()=>{const all=ordItems();if(!all.length)return alert('Abhi koi saaman kam nahi hai.');const t=Object.entries(ordGroups()).map(([n,l])=>n+':\n'+l.map(o=>'- '+o.p.name+': '+(+o.need.toFixed(3))).join('\n')).join('\n\n');
+  const mg=localStorage.getItem('veena_mgr_wa');if(!mg)return alert('Pehle Home > Settings mein apna WhatsApp number save karein.');
+  window.open('https://wa.me/'+waNo(mg)+'?text='+encodeURIComponent('Veena Traders - Maal ki list\n\n'+t),'_blank')};
+// alert on bill: if stock crossed below level, tell the biller
+function lowAfterBill(items){const hit=[];items.forEach(i=>{const p=byId(i);if(p&&p.stock!==null&&p.stock<=lvl(p))hit.push(p.name+' ('+p.stock+')')});
+  if(hit.length)setTimeout(()=>alert('Dhyan dein, in saaman ka stock kam ho gaya:\n'+hit.join(', ')+'\nManager ko batayein.'),400)}
+
+// ================= MUNAFA =================
+function profit(from,to){
+  const l=db.bills.filter(b=>{const d=ymd(b.time);return d>=from&&d<=to}),m={};let sale=0,prof=0,known=0,unk=0,disc=0;
+  l.forEach(b=>{disc+=(+b.discount||0);b.items.forEach(i=>{const p=byId(i),c=p&&p.cost!=null?+p.cost:null,rev=i.qty*i.price,o=m[i.name]||(m[i.name]={q:0,rev:0,cost:0,ok:true});
+    o.q+=i.qty;o.rev+=rev;sale+=rev;if(c===null){o.ok=false;unk+=rev}else{o.cost+=i.qty*c;known+=rev;prof+=rev-i.qty*c}})});
+  return{l,sale,prof,known,unk,disc,net:prof-disc,rows:Object.entries(m).map(([k,o])=>({k,...o,gain:o.ok?o.rev-o.cost:null})).sort((a,b)=>(b.gain??-1e9)-(a.gain??-1e9))}}
+function renderProf(){
+  if(!$('pcards'))return;const f=$('pf').value||ymd(Date.now()-29*864e5),t=$('pt').value||ymd(Date.now()),R=profit(f,t);
+  const mg=R.known?(R.prof/R.known*100).toFixed(1)+'%':'-';
+  const C=[['Kul munafa (discount ke baad)',fmt(R.net)],['Kul bikri',fmt(R.sale)],['Munafa (margin)',mg],['Discount diya',fmt(R.disc)]];
+  if(R.unk>0)C.push(['Kharid rate nahi bhara (bikri)',fmt(R.unk)]);
+  $('pcards').replaceChildren(...C.map(([a,b])=>{const c=el('div','');c.className='card';c.append(el('small',a),el('b',String(b)));return c}));
+  $('plist').replaceChildren(...(R.rows.length?R.rows.map(o=>{const c=el('div','');c.className='srow';const info=el('div',o.k);info.className='info';
+    const tg=el('span',o.gain===null?'Rate nahi bhara':'Munafa '+fmt(o.gain));tg.className='pf '+(o.gain===null?'':o.gain>=0?'g':'r');
+    info.append(document.createElement('br'),el('small','Bika: '+(+o.q.toFixed(3))+'  |  Bikri: '+fmt(o.rev)),document.createElement('br'),tg);c.append(info);return c}):[el('p','Is dauran koi bikri nahi hui.')]))}
+$('goprof').onclick=()=>{if(!$('pf').value){$('pt').value=ymd(Date.now());$('pf').value=ymd(Date.now()-29*864e5)}show('prof')};
+$('pf').oninput=$('pt').oninput=renderProf;
+$('p7').onclick=()=>{$('pt').value=ymd(Date.now());$('pf').value=ymd(Date.now()-6*864e5);renderProf()};
+$('p30').onclick=()=>{$('pt').value=ymd(Date.now());$('pf').value=ymd(Date.now()-29*864e5);renderProf()};
+$('pm').onclick=()=>{const n=new Date();$('pf').value=ymd(new Date(n.getFullYear(),n.getMonth(),1));$('pt').value=ymd(Date.now());renderProf()};
+
+
+function pdfBill(b){
+  const d=$('pdfrec');d.replaceChildren();
+  const im=new Image();im.src='logo.png';d.append(im,el('h2','Veena Traders'),el('p','Bill No: '+(b.no||'-')+'   |   '+when(b.time)),el('p',b.mobile?'Mobile: '+b.mobile:''));
+  const t=document.createElement('table');
+  b.items.forEach(i=>{const tr=document.createElement('tr'),a=el('td',i.name+'  ('+i.qty+' x '+i.price+')'),c=el('td',(i.qty*i.price).toFixed(2));c.className='r';tr.append(a,c);t.append(tr)});
+  if(b.discount){const tr=document.createElement('tr'),a=el('td','Discount'),c=el('td','-'+(+b.discount).toFixed(2));c.className='r';tr.append(a,c);t.append(tr)}
+  const tt=document.createElement('tr');tt.className='t';const a=el('td','Kul'),c=el('td','Rs '+(+b.total).toFixed(2));c.className='r';tt.append(a,c);t.append(tt);
+  d.append(t,el('p','Payment: '+(b.mode||'Cash')),el('p','Aapka bahut dhanyavaad!'));
+  d.hidden=false;document.body.classList.add('pdfmode');
+  const done=()=>{document.body.classList.remove('pdfmode');d.hidden=true;window.removeEventListener('afterprint',done)};
+  window.addEventListener('afterprint',done);
+  const go=()=>setTimeout(()=>window.print(),150);im.complete?go():(im.onload=go,im.onerror=go)}
+// ================= WHATSAPP RASEED (nice receipt) =================
+function niceMsg(b){
+  const L=['*VEENA TRADERS*','Bill No: '+(b.no||'-'),'Tarikh: '+when(b.time),'---------------------------'];
+  b.items.forEach(i=>L.push(i.name+'\n   '+i.qty+' x '+i.price+' = Rs '+(i.qty*i.price).toFixed(2)));
+  L.push('---------------------------');if(b.discount)L.push('Discount: -Rs '+(+b.discount).toFixed(2));
+  L.push('*Kul: Rs '+(+b.total).toFixed(2)+'*','Payment: '+(b.mode||'Cash'),'','Aapka bahut dhanyavaad! Phir padhariye.');return L.join('\n')}
 $('hclear').onclick=()=>{$('hd').value=$('hn').value='';renderHist()};
 $('mgsave').onclick=()=>{const v=$('mgwa').value.trim();if(!/^[6-9]\d{9}$/.test(v))return alert('10 ank ka sahi number likhein.');localStorage.setItem('veena_mgr_wa',v);if(fs)fs.doc('meta/settings').set({mgrWa:v},{merge:true});alert('Manager ka number save ho gaya.')};
 $('mgwa').value=localStorage.getItem('veena_mgr_wa')||'';
@@ -312,7 +381,7 @@ $('setpin').onclick=async()=>{if(role!=='manager')return;const p=$('newpin').val
 
 // ---- cloud (Firebase) ----
 let fs=null;
-const cdoc=p=>JSON.parse(JSON.stringify({name:p.name,price:p.price,code:p.code||'',stock:p.stock===undefined?null:p.stock,img:p.img||null,embs:(p.embs||[]).map(v=>({v}))}));
+const cdoc=p=>JSON.parse(JSON.stringify({cost:p.cost===undefined?null:p.cost,supplier:p.supplier||'',rl:p.rl===undefined?null:p.rl,name:p.name,price:p.price,code:p.code||'',stock:p.stock===undefined?null:p.stock,img:p.img||null,embs:(p.embs||[]).map(v=>({v}))}));
 function setStat(t){const e=$('cstat');if(e)e.textContent=t}
 async function uploadAll(d){
   const ops=[];(d.products||[]).forEach((p,i)=>ops.push(['products',String(p.id||Date.now()+i),cdoc(p)]));
@@ -337,6 +406,7 @@ function cloudInit(){
   fs.collection('udhaar').onSnapshot(s=>{db.udhaar=s.docs.map(d=>({...d.data(),id:Number(d.id)}));renderUdh()},()=>{});
   fs.doc('meta/settings').onSnapshot(s=>{const x=s.data()||{};
     if(x.pinHash){pinHash=x.pinHash;localStorage.setItem('veena_pinh',pinHash)}
+    if(x.suppliers){db.suppliers=x.suppliers}
     if(x.mgrWa){localStorage.setItem('veena_mgr_wa',x.mgrWa);$('mgwa').value=x.mgrWa}},()=>{})}
 cloudInit();
 const saved=localStorage.getItem('veena_role');if(saved)enter(saved);
