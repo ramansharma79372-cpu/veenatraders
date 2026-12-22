@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), CLOUD=!!(window.VEENA_FIREBASE&&window.VEENA_FIREBASE.apiKey&&window.firebase), KEY=CLOUD?'veena_cache':'veena';
 let db={products:[],bills:[],cart:[]}, canSave=true, scanner=null, editing=null, last='', lastAt=0, pic=null, newEmb=null, net=null, role=null;
 try{const s=localStorage.getItem(KEY); if(s) db=JSON.parse(s)}catch(e){canSave=false;alert('Purana data nahi khul paaya. Naya data save nahi hoga.')}
-function fix(){db.products=db.products||[];db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=Math.max(db.billNo||0,...db.bills.map(b=>b.no||0));db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null;if(p.stock<0)p.stock=0})}fix();
+function fix(){db.udhaar=db.udhaar||[];db.products=db.products||[];db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=Math.max(db.billNo||0,...db.bills.map(b=>b.no||0));db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null;if(p.stock<0)p.stock=0})}fix();
 function store(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(CLOUD?{cart:db.cart,billNo:db.billNo}:db))}catch(e){alert('Data save nahi hua! Jagah bhar gayi hai, backup lekar purani photos hatayein.')}}
 const fmt=n=>'Rs '+(+n).toFixed(2), sum=()=>db.cart.reduce((t,i)=>t+i.price*i.qty,0), disc=()=>Math.max(0,parseFloat($('disc').value)||0), total=()=>Math.max(0,sum()-disc());
 const byId=i=>db.products.find(p=>p.id===i.pid)||db.products.find(p=>p.name===i.name);
@@ -12,12 +12,12 @@ function add(p){const i=db.cart.find(c=>c.pid===p.id);i?i.qty++:db.cart.push({pi
 function show(t){
   if(role!=='manager')t='bill';stop();
   document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!=='t-'+t);
-  $('ttl').textContent={home:'Home',bill:'Billing',stock:'Stock',add:'Product',hist:'Payments'}[t];
+  $('ttl').textContent={home:'Home',bill:'Billing',stock:'Stock',add:'Product',hist:'Payments',udh:'Udhaar'}[t];
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   render();window.scrollTo(0,0)}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 // ---- render ----
-function render(){renderBill();if(role==='manager'){renderHome();renderStock();renderHist()}store()}
+function render(){renderBill();if(role==='manager'){renderHome();renderStock();renderHist();renderUdh()}store()}
 function renderBill(){
   const q=$('q').value.toLowerCase();
   $('list').replaceChildren(...db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q)).slice(0,30).map(p=>{
@@ -223,6 +223,72 @@ $('repcsv').onclick=()=>{const R=lastRep;if(!R||!R.l.length)return alert('Is dau
   dl('veena-report-'+R.from+(R.from===R.to?'':'_se_'+R.to)+'.csv',[['VEENA TRADERS - SALE REPORT'],['Period',R.from===R.to?fd(R.from):fd(R.from)+' se '+fd(R.to)],[],
    ['SAAR'],['Vivaran','Matra'],...R.sum,[],['PAYMENT KE HISAAB SE'],['Tareeka','Bill','Rakam (Rs)'],...R.pay,[],
    ['SAAMAN KE HISAAB SE'],['Saaman','Matra','Rakam (Rs)','Hissa'],...R.items,[],['BILL-WISE'],['Bill No','Samay','Mobile','Payment','Saaman','Discount (Rs)','Kul rakam (Rs)'],...R.bills,['','','','','KUL','',R.tot.toFixed(2)]])};
+
+// ---- udhaar (pending payments) ----
+let uEdit=null,uFil='all';
+const today0=()=>ymd(Date.now());
+const udLeft=u=>Math.max(0,(+u.amount||0)-(u.pays||[]).reduce((t,p)=>t+(+p.amt||0),0));
+const udState=u=>{const l=udLeft(u);if(l<=0)return'done';if(u.promise&&u.promise<today0())return'late';if(u.promise&&u.promise<=ymd(Date.now()+864e5))return'today';return u.promise?'wait':'none'};
+function udSave(u){if(fs){fs.collection('udhaar').doc(String(u.id)).set(JSON.parse(JSON.stringify(u))).catch(e=>alert('Cloud mein save nahi hua: '+e.message))}else{const i=db.udhaar.findIndex(x=>x.id===u.id);if(i<0)db.udhaar.push(u);else db.udhaar[i]=u}}
+function udDel(u){if(fs)fs.collection('udhaar').doc(String(u.id)).delete().catch(e=>alert(e.message));else db.udhaar=db.udhaar.filter(x=>x.id!==u.id)}
+function udMsg(u,kind){
+  const left=udLeft(u).toFixed(2),d=u.date?fd(u.date):'';
+  if(kind==='thanks')return 'Namaste '+u.name+' ji, Veena Traders mein aapka udhaar chuka diya gaya hai. Dhanyavaad!';
+  return 'Namaste '+u.name+' ji,\nVeena Traders mein aapka Rs '+left+' baaki hai'+(d?' ('+d+' ka)':'')+'.\n'+(u.promise?'Aapne '+fd(u.promise)+' tak dene ko kaha tha. ':'')+'Kripya batayein kab tak jama karenge. Dhanyavaad.'}
+function udSend(u,kind){if(!/^[6-9]\d{9}$/.test(u.mobile||''))return alert('Is grahak ka sahi mobile number nahi hai. Edit karke number daalein.');
+  window.open('https://wa.me/'+waNo(u.mobile)+'?text='+encodeURIComponent(udMsg(u,kind)),'_blank');
+  u.reminded=(u.reminded||[]).concat([Date.now()]).slice(-30);udSave(u);renderUdh()}
+function udForm(u){uEdit=u;$('uformh').textContent=u?'Udhaar badlein: '+u.name:'Naya udhaar';
+  $('un').value=u?u.name:'';$('um').value=u?u.mobile:'';$('ua').value=u?u.amount:'';$('ud').value=u?u.date||'':today0();$('up').value=u?u.promise||'':'';$('unote').value=u?u.note||'':'';
+  $('uform').hidden=false;$('uform').scrollIntoView()}
+$('uadd').onclick=()=>udForm(null);
+$('ucancel').onclick=()=>{$('uform').hidden=true;uEdit=null};
+$('usave').onclick=()=>{
+  const name=$('un').value.trim(),mobile=$('um').value.trim(),amount=parseFloat($('ua').value);
+  if(!name)return alert('Grahak ka naam likhein.');
+  if(!/^[6-9]\d{9}$/.test(mobile))return alert('Sahi 10 ank ka mobile number likhein.');
+  if(!(amount>0))return alert('Baaki rakam sahi likhein.');
+  const u=uEdit||{id:Date.now(),pays:[],created:Date.now(),by:role};
+  Object.assign(u,{name,mobile,amount,date:$('ud').value,promise:$('up').value,note:$('unote').value.trim()});
+  udSave(u);$('uform').hidden=true;uEdit=null;renderUdh()};
+$('um').oninput=()=>{$('um').value=$('um').value.replace(/\D/g,'')};
+$('usq').oninput=()=>renderUdh();
+document.querySelectorAll('#ufil button').forEach(b=>b.onclick=()=>{uFil=b.dataset.f;renderUdh()});
+function udCard(u){
+  const st=udState(u),left=udLeft(u),c=el('div','');c.className='ucard '+(st==='late'?'late':st==='done'?'ok':'');
+  const top=el('div','');top.className='top';top.append(el('span',u.name),el('span',fmt(left)));top.lastChild.className='amt';
+  const tg={late:['Der ho gayi','late'],today:['Aaj/kal dena hai',''],wait:['Vaada: '+(u.promise?fd(u.promise):''),''],none:['Tarikh nahi li',''],done:['Chuka diya','ok']}[st];
+  const t=el('span',tg[0]);t.className='tag '+tg[1];const meta=el('small','');meta.append(t);
+  c.append(top,el('small',u.mobile+(u.date?'  |  Udhaar: '+fd(u.date):'')+'  |  Kul: '+fmt(u.amount)),meta);
+  if(u.note)c.append(el('small','Note: '+u.note));
+  if((u.reminded||[]).length)c.append(el('small',u.reminded.length+' baar reminder bheja, aakhri: '+when(u.reminded[u.reminded.length-1])));
+  const det=el('div','');det.id='uhist';det.hidden=true;
+  (u.pays||[]).forEach(p=>det.append(el('p','Jama: '+fmt(p.amt)+'  ('+when(p.time)+')'+(p.note?' '+p.note:''))));
+  if(!(u.pays||[]).length)det.append(el('p','Abhi tak kuch jama nahi hua.'));
+  const r1=el('div','');r1.className='row';
+  if(left>0){const w=el('button','WhatsApp reminder',()=>udSend(u,'remind'));w.className='p';r1.append(w)}
+  r1.append(Object.assign(el('button','Call karein',()=>{if(!/^[6-9]\d{9}$/.test(u.mobile||''))return alert('Sahi mobile number nahi hai.');location.href='tel:+91'+u.mobile}),{}));
+  r1.append(el('button','Paisa mila',()=>{
+    const v=parseFloat(prompt('Kitna paisa mila? (baaki: '+left.toFixed(2)+')',left.toFixed(2)));
+    if(!(v>0))return;if(v>left+0.001&&!confirm('Yeh baaki se zyada hai. Phir bhi jodein?'))return;
+    u.pays=(u.pays||[]).concat([{time:Date.now(),amt:v}]);udSave(u);renderUdh();
+    if(udLeft(u)<=0&&confirm('Poora chuk gaya. Grahak ko dhanyavaad ka WhatsApp bhejein?'))udSend(u,'thanks')}));
+  const r2=el('div','');r2.className='row';
+  r2.append(el('button','Vaada tarikh',()=>{const v=prompt('Grahak ne kab tak dene ko kaha? (saal-mahina-din, jaise '+ymd(Date.now()+2*864e5)+')\nHatane ke liye khaali chhodein',u.promise||'');
+    if(v===null)return;const s=v.trim();if(s&&!/^\d{4}-\d{2}-\d{2}$/.test(s))return alert('Tarikh aise likhein: 2026-12-25');u.promise=s;udSave(u);renderUdh()}),
+   el('button','Hisaab',()=>{det.hidden=!det.hidden}),el('button','Edit',()=>udForm(u)),
+   el('button','Hatayein',()=>{if(confirm(u.name+' ka udhaar hatayein?')){udDel(u);renderUdh()}}));
+  c.append(det,r1,r2);return c}
+function renderUdh(){
+  if(!$('ulist'))return;const all=db.udhaar,open=all.filter(u=>udLeft(u)>0),late=open.filter(u=>udState(u)==='late'),soon=open.filter(u=>udState(u)==='today');
+  const C=[['Kul baaki',fmt(open.reduce((t,u)=>t+udLeft(u),0))],['Grahak jinka baaki',open.length],['Der ho gayi',late.length],['Aaj/kal dena hai',soon.length]];
+  $('ucards').replaceChildren(...C.map(([a,b])=>{const c=el('div','');c.className='card';c.append(el('small',a),el('b',String(b)));return c}));
+  document.querySelectorAll('#ufil button').forEach(b=>b.classList.toggle('p',b.dataset.f===uFil));
+  const q=$('usq').value.toLowerCase(),ord={late:0,today:1,none:2,wait:3,done:4};
+  const l=all.filter(u=>(u.name+' '+u.mobile).toLowerCase().includes(q)).filter(u=>{const s=udState(u);return uFil==='all'?true:uFil==='late'?s==='late':uFil==='today'?s==='today':uFil==='none'?s==='none':s==='done'})
+    .sort((a,b)=>ord[udState(a)]-ord[udState(b)]||(a.promise||'9').localeCompare(b.promise||'9'));
+  $('ulist').replaceChildren(...(l.length?l.map(udCard):[el('p','Koi udhaar nahi mila. Upar "Naya udhaar jodein" dabayein.')]))}
+$('gohist').onclick=()=>show('hist');$('goudh').onclick=()=>show('udh');
 $('hclear').onclick=()=>{$('hd').value=$('hn').value='';renderHist()};
 $('mgsave').onclick=()=>{const v=$('mgwa').value.trim();if(!/^[6-9]\d{9}$/.test(v))return alert('10 ank ka sahi number likhein.');localStorage.setItem('veena_mgr_wa',v);if(fs)fs.doc('meta/settings').set({mgrWa:v},{merge:true});alert('Manager ka number save ho gaya.')};
 $('mgwa').value=localStorage.getItem('veena_mgr_wa')||'';
@@ -250,7 +316,7 @@ const cdoc=p=>JSON.parse(JSON.stringify({name:p.name,price:p.price,code:p.code||
 function setStat(t){const e=$('cstat');if(e)e.textContent=t}
 async function uploadAll(d){
   const ops=[];(d.products||[]).forEach((p,i)=>ops.push(['products',String(p.id||Date.now()+i),cdoc(p)]));
-  (d.bills||[]).forEach((b,i)=>ops.push(['bills',(b.time||Date.now())+'-m'+i,JSON.parse(JSON.stringify(b))]));
+  (d.bills||[]).forEach((b,i)=>ops.push(['bills',(b.time||Date.now())+'-m'+i,JSON.parse(JSON.stringify(b))]));(d.udhaar||[]).forEach(u=>ops.push(['udhaar',String(u.id),JSON.parse(JSON.stringify(u))]));
   for(let i=0;i<ops.length;i+=400){const bt=fs.batch();ops.slice(i,i+400).forEach(([c,id,x])=>bt.set(fs.collection(c).doc(id),x));await bt.commit()}
   return ops.length}
 $('migBtn').onclick=async()=>{
@@ -268,6 +334,7 @@ function cloudInit(){
     db.products=s.docs.map(d=>{const x=d.data();return{...x,id:Number(d.id),embs:(x.embs||[]).map(e=>e.v)}});fix();
     setStat(s.metadata.fromCache?'○ Offline':'● Online');render()},()=>setStat('○ Offline'));
   fs.collection('bills').orderBy('time','desc').limit(500).onSnapshot(s=>{db.bills=s.docs.map(d=>({...d.data(),id:d.id})).reverse();fix();render()},()=>{});
+  fs.collection('udhaar').onSnapshot(s=>{db.udhaar=s.docs.map(d=>({...d.data(),id:Number(d.id)}));renderUdh()},()=>{});
   fs.doc('meta/settings').onSnapshot(s=>{const x=s.data()||{};
     if(x.pinHash){pinHash=x.pinHash;localStorage.setItem('veena_pinh',pinHash)}
     if(x.mgrWa){localStorage.setItem('veena_mgr_wa',x.mgrWa);$('mgwa').value=x.mgrWa}},()=>{})}

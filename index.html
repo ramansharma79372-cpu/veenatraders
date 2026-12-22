@@ -72,6 +72,12 @@ body.staff #list,body.staff #nav{display:none}
 .hrow p{border-top:1px dashed var(--line);padding-top:6px;margin:6px 0}
 #prev{width:96px;height:96px;object-fit:cover;border-radius:14px;margin:6px 0}
 #addh{margin-top:6px}label{font-weight:600}
+.ucard{background:var(--card);border-radius:14px;padding:12px;margin:8px 0;box-shadow:0 1px 2px rgba(60,20,30,.06);border-left:5px solid var(--warn)}
+.ucard.late{border-left-color:var(--bad)}.ucard.ok{border-left-color:var(--ok)}.ucard .top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.ucard .amt{color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap}.ucard small{display:block}.ucard .row{margin:8px 0 0}.ucard .row button{min-height:42px;padding:6px;font-size:13px}
+.tag{display:inline-block;border-radius:8px;padding:1px 8px;font-size:12px;font-weight:700;background:#fdecc8;color:#8a5a00}.tag.late{background:#fbdcd8;color:#a1281c}.tag.ok{background:#d9f0e2;color:#1f6b3f}
+.pill{display:flex;gap:6px;overflow-x:auto;margin:6px 0}.pill button{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap}.pill .p{color:#fff}
+#uhist p{border-top:1px dashed var(--line);margin:4px 0;padding-top:4px;font-size:14px}
 /* splash */
 #splash{position:fixed;inset:0;z-index:99;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:so .5s ease 1.4s forwards}
 #splash img{width:200px;max-width:55vw}#splash b{font:700 26px Georgia,serif;color:var(--c);margin-top:14px}
@@ -91,6 +97,7 @@ body.staff #list,body.staff #nav{display:none}
 <header id="hdr" hidden><img src="logo.png" alt="" class="hl"><span><small>Veena Traders <i id="cstat" style="font-style:normal"></i></small><b id="ttl">Home</b></span><button id="logout">Logout</button></header>
 <main id="app" hidden>
 <section class="tab" id="t-home" hidden><div id="migrate" class="card0" hidden><b>Purana data cloud par bhejein</b><p>Is phone mein purane product aur bill hain. Ek baar bhej dein, phir har phone par dikhenge.</p><button class="p" id="migBtn" style="width:100%">Cloud par bhejein</button></div><div class="cards" id="cards"></div>
+<div class="row"><button id="gohist">Payment history dekhein</button><button id="goudh" class="p">Udhaar dekhein</button></div>
 <h3>Sale ki report</h3><div class="card0"><div class="row"><div><label for="rf">Se</label><input id="rf" type="date"></div><div><label for="rt">Tak</label><input id="rt" type="date"></div></div>
 <div class="row"><button id="rtoday">Aaj</button><button id="rweek">7 din</button><button id="rmonth">Is mahine</button></div><button class="p" id="rgo" style="width:100%">Report banayein</button></div>
 <h3>Pichhle 7 din ki sale</h3><div class="bars" id="bars"></div>
@@ -113,6 +120,18 @@ body.staff #list,body.staff #nav{display:none}
 <div class="row"><button id="snap">Photo lein</button><input type="file" id="file" accept="image/*"></div><img id="prev" hidden></div>
 <div class="row"><button class="p" id="save">Product save karein</button><button id="del">Hatayein</button></div><button id="newform" style="width:100%">Form saaf karein</button><p id="savemsg"></p></section>
 <section class="tab" id="t-hist" hidden><h3>Payment history</h3><div class="card0"><label for="hd">Date</label><input id="hd" type="date"><input id="hn" type="tel" inputmode="numeric" placeholder="Grahak ka mobile number (poora ya aakhri ank)"><button id="hclear" style="width:100%">Filter hatayein</button><button class="p" id="hexp" style="width:100%;margin-top:8px">Ye list Excel file mein download karein</button></div><p id="hsum"></p><div id="hlist"></div></section>
+<section class="tab" id="t-udh" hidden><h3>Udhaar / baaki</h3>
+<div class="cards" id="ucards"></div>
+<button class="p" id="uadd" style="width:100%;margin-top:12px">Naya udhaar jodein (purana pen-paper wala bhi)</button>
+<div id="uform" class="card0" hidden><b id="uformh">Naya udhaar</b>
+<input id="un" placeholder="Grahak ka naam"><input id="um" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile number (10 ank)">
+<input id="ua" type="number" inputmode="decimal" placeholder="Baaki rakam (Rs)">
+<label for="ud">Udhaar ki tarikh (jab saaman liya)</label><input id="ud" type="date">
+<label for="up">Kab dene ka vaada kiya (agar pata ho)</label><input id="up" type="date">
+<input id="unote" placeholder="Note (jaise: copy no. 12, aata + chawal)">
+<div class="row"><button id="ucancel">Raddh karein</button><button class="p" id="usave">Save karein</button></div></div>
+<div class="pill" id="ufil"><button data-f="all" class="p">Sab</button><button data-f="late">Der ho gayi</button><button data-f="today">Aaj/kal</button><button data-f="none">Tarikh nahi</button><button data-f="done">Chuka diya</button></div>
+<input id="usq" placeholder="Naam ya mobile se dhoondhein"><div id="ulist"></div></section>
 </main>
 <div id="repview" hidden><div id="repbar"><button id="repclose">Band karein</button><button id="repcsv">Excel</button><button class="p" id="reppdf">PDF / Print</button></div><div id="repbody"></div></div>
 <nav id="nav" hidden>
@@ -120,8 +139,9 @@ body.staff #list,body.staff #nav{display:none}
 <button data-t="bill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Billing</button>
 <button data-t="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>Stock</button>
 <button data-t="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Product</button>
-<button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Payments</button></nav>
+<button data-t="udh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Udhaar</button></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+<script>window.addEventListener('error',function(e){var t=e.target;window.__err=(t&&t.src)?'file load nahi hui: '+t.src.split('/').pop().split('?')[0]:(e.message||'')+' (line '+e.lineno+')'},true)</script>
 <script src="firebase-config.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="app.js?v=13"></script><script>if(!window.__veena)alert("app.js nayi nahi hai. GitHub par app.js dobara upload karein.")</script></body></html>
+<script src="app.js?v=14"></script><script>if(!window.__veena)alert(window.__err?"App mein dikkat: "+window.__err:"app.js nayi nahi hai ya load nahi hui. GitHub par app.js dobara upload karein.")</script></body></html>
