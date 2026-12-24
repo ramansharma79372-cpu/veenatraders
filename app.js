@@ -2,25 +2,35 @@ const $=id=>document.getElementById(id), CLOUD=!!(window.VEENA_FIREBASE&&window.
 let db={products:[],bills:[],cart:[]}, canSave=true, scanner=null, editing=null, last='', lastAt=0, pic=null, newEmb=null, net=null, role=null;
 try{const s=localStorage.getItem(KEY); if(s) db=JSON.parse(s)}catch(e){canSave=false;alert('Purana data nahi khul paaya. Naya data save nahi hoga.')}
 function fix(){db.suppliers=db.suppliers||{};db.udhaar=db.udhaar||[];db.products=db.products||[];db.cart=db.cart||[];db.bills=db.bills||[];db.billNo=Math.max(db.billNo||0,...db.bills.map(b=>b.no||0));db.products.forEach((p,i)=>{p.id=p.id||Date.now()+i;p.embs=p.embs||[];if(p.stock===undefined)p.stock=null;if(p.stock<0)p.stock=0})}fix();
-function store(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(CLOUD?{cart:db.cart,billNo:db.billNo}:db))}catch(e){alert('Data save nahi hua! Jagah bhar gayi hai, backup lekar purani photos hatayein.')}}
+let sq=0;function store(){if(!canSave)return;clearTimeout(sq);sq=setTimeout(storeNow,300)}
+function storeNow(){if(!canSave)return;clearTimeout(sq);try{localStorage.setItem(KEY,JSON.stringify(CLOUD?{cart:db.cart,billNo:db.billNo}:db))}catch(e){alert('Data save nahi hua! Jagah bhar gayi hai, backup lekar purani photos hatayein.')}}
+
+// ---- speed helpers ----
+const QRU='https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js',TFU='https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js',MNU='https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js';
+const _js={};
+function loadJS(u,ok){if(ok&&ok())return Promise.resolve();return _js[u]||(_js[u]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>{delete _js[u];rej(new Error('load nahi hua'))};document.head.append(s)}))}
+let tab='',rq=0;
+function renderSoon(){if(rq)return;rq=setTimeout(()=>{rq=0;render()},60)}
 const fmt=n=>'Rs '+(+n).toFixed(2), sum=()=>db.cart.reduce((t,i)=>t+i.price*i.qty,0), disc=()=>Math.max(0,parseFloat($('disc').value)||0), total=()=>Math.max(0,sum()-disc());
 const byId=i=>db.products.find(p=>p.id===i.pid)||db.products.find(p=>p.name===i.name);
 function el(tag,text,fn){const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;return e}
 function img(src,cls){const m=new Image();m.src=src;m.className=cls;return m}
 function add(p){const i=db.cart.find(c=>c.pid===p.id);i?i.qty++:db.cart.push({pid:p.id,name:p.name,price:p.price,qty:1});render()}
 // ---- tabs ----
+window.addEventListener('pagehide',()=>storeNow());document.addEventListener('visibilitychange',()=>{if(document.hidden)storeNow()});
 function show(t){
-  if(role!=='manager')t='bill';stop();
+  if(role!=='manager')t='bill';tab=t;stop();
   document.querySelectorAll('.tab').forEach(s=>s.hidden=s.id!=='t-'+t);
   $('ttl').textContent={home:'Home',bill:'Billing',stock:'Stock',add:'Product',hist:'Payments',udh:'Udhaar',ord:'Maal ki list',prof:'Munafa'}[t];
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t||(t==='ord'&&b.dataset.t==='stock')||(t==='prof'&&b.dataset.t==='home')));
+  if(t==='bill'&&db.products.some(p=>p.embs&&p.embs.length))preloadAI();if(t==='add')preloadAI();
   render();window.scrollTo(0,0)}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
 // ---- render ----
-function render(){renderBill();if(role==='manager'){renderHome();renderStock();renderHist();renderUdh();renderOrd();renderProf()}store()}
+function render(){renderBill();if(role==='manager'){({home:renderHome,stock:renderStock,hist:renderHist,udh:renderUdh,ord:renderOrd,prof:renderProf}[tab]||(()=>{}))()}store()}
 function renderBill(){
   const q=$('q').value.toLowerCase();
-  $('list').replaceChildren(...db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q)).slice(0,30).map(p=>{
+  if(role==='manager'&&tab==='bill')$('list').replaceChildren(...db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q)).slice(0,30).map(p=>{
     const b=el('button','',()=>add(p));if(p.img)b.append(img(p.img,'th'));
     b.append(p.name+' Rs'+p.price+(p.stock!==null?' ('+p.stock+')':''));return b}));
   $('cart').replaceChildren(...db.cart.map((i,n)=>{
@@ -33,11 +43,12 @@ function renderBill(){
     minus.className=plus.className=qty.className='n';r.append(info,minus,plus,qty);return r}));
   $('total').textContent=fmt(total())}
 const lvl=p=>(p.rl===null||p.rl===undefined)?5:p.rl;
-function renderStock(){
+let slim=60;
+function renderStock(){if(tab!=='stock')return;
   const q=$('sq').value.toLowerCase(), tr=db.products.filter(p=>p.stock!==null);
   $('ssum').textContent=db.products.length+' product | stock ki keemat '+fmt(tr.reduce((t,p)=>t+p.price*p.stock,0));
-  $('slist').replaceChildren(...db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q))
-   .sort((a,b)=>(a.stock??1e9)-(b.stock??1e9)).map(p=>{
+  const fl=db.products.filter(p=>(p.name+' '+p.code).toLowerCase().includes(q)).sort((a,b)=>(a.stock??1e9)-(b.stock??1e9));
+  $('slist').replaceChildren(...fl.slice(0,slim).map(p=>{
     const r=el('div','');r.className='srow';
     const im=p.img?img(p.img,'simg'):el('div','');if(!p.img)im.className='simg';
     const info=el('div',p.name);info.className='info';
@@ -45,9 +56,9 @@ function renderStock(){
     if(p.stock!==null&&p.stock<=lvl(p))sm.className='low';info.append(document.createElement('br'),sm);
     const sb=el('button','Stock',()=>{const v=prompt(p.name+' ka naya stock (khaali = ginti nahi)',p.stock??'');if(v===null)return;
       if(v.trim()===''){p.stock=null}else if(parseFloat(v)>=0){p.stock=parseFloat(v)}else return alert('Sahi number likhein.');if(fs)fs.collection('products').doc(String(p.id)).update({stock:p.stock}).catch(e=>alert(e.message));render()});
-    r.append(im,info,sb,el('button','Edit',()=>edit(p)));return r}));}
+    r.append(im,info,sb,el('button','Edit',()=>edit(p)));return r}),...(fl.length>slim?[el('button','Aur dikhayein ('+(fl.length-slim)+' baaki)',()=>{slim+=60;renderStock()})]:[]));}
 function hasLegacy(){try{const L=JSON.parse(localStorage.getItem('veena')||'null');return !!(L&&((L.products||[]).length||(L.bills||[]).length))}catch(e){return false}}
-function renderHome(){$('migrate').hidden=!(fs&&!localStorage.getItem('veena_migrated')&&hasLegacy());
+function renderHome(){if(tab!=='home')return;$('migrate').hidden=!(fs&&!localStorage.getItem('veena_migrated')&&hasLegacy());
   const td=new Date().toDateString(), now=Date.now(), B=db.bills, tb=B.filter(b=>new Date(b.time).toDateString()===td);
   const qty=l=>l.reduce((t,b)=>t+b.items.reduce((s,i)=>s+i.qty,0),0), tot=l=>l.reduce((t,b)=>t+b.total,0);
   const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-(6-k));const l=B.filter(b=>new Date(b.time).toDateString()===d.toDateString());
@@ -90,19 +101,32 @@ function found(code){
   else alert('Yeh saaman nahi mila. Manager se product jodne ko kahein.')}
 function resetBtn(){$('scan').textContent='Barcode scan karein';$('scan2').textContent='Camera chalu karein (barcode / photo)'}
 function stop(){if(!scanner)return;const s=scanner;scanner=null;s.stop().then(()=>s.clear()).catch(()=>{});resetBtn()}
-function startScan(elId,cb){
-  if(scanner)return stop();
-  if(!window.Html5Qrcode)return alert('Scanner load nahi hua. Internet check karein.');
-  scanner=new Html5Qrcode(elId);$('scan').textContent=$('scan2').textContent='Scan band karein';
-  scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:150}},cb).catch(()=>{scanner=null;resetBtn();alert('Camera ki permission dein.')})}
+let starting=false;
+async function startScan(elId,cb){
+  if(scanner)return stop();if(starting)return;starting=true;
+  try{await loadJS(QRU,()=>window.Html5Qrcode)}catch(e){starting=false;return alert('Scanner load nahi hua. Internet check karein.')}
+  const F=window.Html5QrcodeSupportedFormats,fm=F?[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF]:undefined;
+  scanner=new Html5Qrcode(elId,{formatsToSupport:fm,experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});starting=false;
+  $('scan').textContent=$('scan2').textContent='Scan band karein';
+  scanner.start({facingMode:'environment'},{fps:15,qrbox:{width:280,height:140},disableFlip:true},cb).catch(()=>{scanner=null;resetBtn();alert('Camera ki permission dein.')})}
 $('scan').onclick=()=>startScan('reader',found);
 $('scan2').onclick=()=>startScan('reader2',c=>{$('code').value=c;navigator.vibrate&&navigator.vibrate(100)});
 // ---- photo + AI ----
 function square(src,w,h){const c=document.createElement('canvas');c.width=c.height=224;const s=Math.min(w,h);c.getContext('2d').drawImage(src,(w-s)/2,(h-s)/2,s,s,0,0,224,224);return c}
 function frame(sel){const v=document.querySelector(sel+' video');return v&&v.videoWidth?square(v,v.videoWidth,v.videoHeight):null}
+let aiP=null,aiTried=false;
+const setAI=t=>{const e=$('ai');if(e)e.textContent=t};
+function loadAI(){
+  if(aiP)return aiP;
+  aiP=(async()=>{
+    if(!window.mobilenet){await loadJS(TFU,()=>window.tf);await loadJS(MNU,()=>window.mobilenet)}
+    net=await mobilenet.load({version:1,alpha:1.0});
+    const w=document.createElement('canvas');w.width=w.height=224;const t=net.infer(w,true);await t.data();t.dispose();   // pehli baar ka dheema kaam pehle hi nipta do
+    return net})().catch(e=>{aiP=null;throw new Error('AI load nahi hua. Internet check karein.')});return aiP}
+function preloadAI(){if(aiTried||net)return;aiTried=true;if(navigator.connection&&navigator.connection.saveData)return;
+  setAI('AI taiyaar ho raha hai...');loadAI().then(()=>setAI('Photo se saaman pehchanein')).catch(()=>{aiTried=false;setAI('Photo se saaman pehchanein')})}
 async function embed(c){
-  if(!net){if(!window.mobilenet)throw new Error('AI load nahi hua. Internet check karein.');net=await mobilenet.load({version:1,alpha:1.0})}
-  const t=net.infer(c,true),a=Array.from(await t.data());t.dispose();const n=Math.hypot(...a)||1;return a.map(x=>+(x/n).toFixed(2))}
+  const n=await loadAI(),t=n.infer(c,true),a=Array.from(await t.data());t.dispose();const m=Math.hypot(...a)||1;return a.map(x=>+(x/m).toFixed(2))}
 async function setPic(c){
   const s=document.createElement('canvas');s.width=s.height=96;s.getContext('2d').drawImage(c,0,0,96,96);
   pic=s.toDataURL('image/jpeg',0.7);prev(pic);
@@ -120,7 +144,7 @@ $('ai').onclick=async()=>{
       if(x.p.img)b.append(img(x.p.img,'aimg'));b.append(el('span',x.p.name+' ('+Math.min(100,Math.round(Math.max(0,x.s)*100))+'%)'));return b}));
   }catch(err){$('aires').textContent='';alert(err.message)}};
 // ---- bill ----
-$('q').oninput=renderBill;$('disc').oninput=render;$('sq').oninput=renderStock;
+$('q').oninput=renderBill;$('disc').oninput=render;$('sq').oninput=()=>{slim=60;renderStock()};
 $('q').onkeydown=e=>{if(e.key==='Enter'&&$('q').value){last='';found($('q').value.trim());$('q').value='';render()}};
 $('clear').onclick=()=>{if(confirm('Bill khaali karein?')){db.cart=[];$('disc').value='';$('mob').value='';custInfo();render()}};
 let mode='Cash';
@@ -157,7 +181,7 @@ $('print').onclick=()=>{
     db.billNo=b.no;if(fs){const bt=fs.batch();bt.set(fs.collection('bills').doc(b.time+'-'+Math.random().toString(36).slice(2,6)),JSON.parse(JSON.stringify(b)));b.items.forEach(i=>{const p=byId(i);if(p&&p.stock!==null)bt.update(fs.collection('products').doc(String(p.id)),{stock:firebase.firestore.FieldValue.increment(-i.qty)})});bt.commit().catch(e=>alert('Bill cloud mein save nahi hua: '+e.message))}else db.bills.push(b);db.cart=[];$('disc').value='';$('mob').value='';mode='Cash';paintModes();custInfo();render();showDone(b);lowAfterBill(b.items)}},1500)};
 // ---- payment history (manager) ----
 function histFiltered(){const d=$('hd').value,n=$('hn').value.replace(/\D/g,'');return db.bills.slice().reverse().filter(b=>(!d||ymd(b.time)===d)&&(!n||(b.mobile||'').includes(n)))}
-function renderHist(){
+function renderHist(){if(tab!=='hist')return;
   const n=$('hn').value.replace(/\D/g,'');
   const l=histFiltered();
   let s=l.length+' bill | total '+fmt(l.reduce((t,b)=>t+b.total,0));
@@ -281,7 +305,7 @@ function udCard(u){
    el('button','Hisaab',()=>{det.hidden=!det.hidden}),el('button','Edit',()=>udForm(u)),
    el('button','Hatayein',()=>{if(confirm(u.name+' ka udhaar hatayein?')){udDel(u);renderUdh()}}));
   c.append(det,r1,r2);return c}
-function renderUdh(){
+function renderUdh(){if(tab!=='udh')return;
   if(!$('ulist'))return;const all=db.udhaar,open=all.filter(u=>udLeft(u)>0),late=open.filter(u=>udState(u)==='late'),soon=open.filter(u=>udState(u)==='today');
   const C=[['Kul baaki',fmt(open.reduce((t,u)=>t+udLeft(u),0))],['Grahak jinka baaki',open.length],['Der ho gayi',late.length],['Aaj/kal dena hai',soon.length]];
   $('ucards').replaceChildren(...C.map(([a,b])=>{const c=el('div','');c.className='card';c.append(el('small',a),el('b',String(b)));return c}));
@@ -296,7 +320,7 @@ $('gohist').onclick=()=>show('hist');$('goudh').onclick=()=>show('udh');
 function ordItems(){return db.products.filter(p=>p.stock!==null&&p.stock<=lvl(p)).map(p=>({p,need:Math.max(1,Math.ceil(lvl(p)*2-p.stock))}))}
 function ordGroups(){const g={};ordItems().forEach(o=>{const k=(o.p.supplier||'').trim()||'Supplier nahi bhara';(g[k]=g[k]||[]).push(o)});return g}
 function ordText(name,list){return 'Namaste'+(name&&name!=='Supplier nahi bhara'?' '+name:'')+', Veena Traders ko ye maal chahiye:\n'+list.map(o=>'- '+o.p.name+': '+(+o.need.toFixed(3))).join('\n')+'\nKripya kab tak mil jayega bataiye. Dhanyavaad.'}
-function renderOrd(){
+function renderOrd(){if(tab!=='ord')return;
   if(!$('ordlist'))return;const g=ordGroups(),n=ordItems().length;
   $('ordsum').textContent=n?n+' saaman ka stock kam hai. Jitna likha hai wo lagbhag 2 guna stock rakhne ke hisaab se hai, aap badal sakte hain.':'Abhi sab saaman ka stock theek hai.';
   $('ordlist').replaceChildren(...Object.entries(g).map(([name,list])=>{
@@ -324,7 +348,7 @@ function profit(from,to){
   l.forEach(b=>{disc+=(+b.discount||0);b.items.forEach(i=>{const p=byId(i),c=p&&p.cost!=null?+p.cost:null,rev=i.qty*i.price,o=m[i.name]||(m[i.name]={q:0,rev:0,cost:0,ok:true});
     o.q+=i.qty;o.rev+=rev;sale+=rev;if(c===null){o.ok=false;unk+=rev}else{o.cost+=i.qty*c;known+=rev;prof+=rev-i.qty*c}})});
   return{l,sale,prof,known,unk,disc,net:prof-disc,rows:Object.entries(m).map(([k,o])=>({k,...o,gain:o.ok?o.rev-o.cost:null})).sort((a,b)=>(b.gain??-1e9)-(a.gain??-1e9))}}
-function renderProf(){
+function renderProf(){if(tab!=='prof')return;
   if(!$('pcards'))return;const f=$('pf').value||ymd(Date.now()-29*864e5),t=$('pt').value||ymd(Date.now()),R=profit(f,t);
   const mg=R.known?(R.prof/R.known*100).toFixed(1)+'%':'-';
   const C=[['Kul munafa (discount ke baad)',fmt(R.net)],['Kul bikri',fmt(R.sale)],['Munafa (margin)',mg],['Discount diya',fmt(R.disc)]];
@@ -401,9 +425,9 @@ function cloudInit(){
   fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   fs.collection('products').onSnapshot(s=>{
     db.products=s.docs.map(d=>{const x=d.data();return{...x,id:Number(d.id),embs:(x.embs||[]).map(e=>e.v)}});fix();
-    setStat(s.metadata.fromCache?'○ Offline':'● Online');render()},()=>setStat('○ Offline'));
-  fs.collection('bills').orderBy('time','desc').limit(500).onSnapshot(s=>{db.bills=s.docs.map(d=>({...d.data(),id:d.id})).reverse();fix();render()},()=>{});
-  fs.collection('udhaar').onSnapshot(s=>{db.udhaar=s.docs.map(d=>({...d.data(),id:Number(d.id)}));renderUdh()},()=>{});
+    setStat(s.metadata.fromCache?'○ Offline':'● Online');if(tab==='bill'&&db.products.some(p=>p.embs.length))preloadAI();renderSoon()},()=>setStat('○ Offline'));
+  fs.collection('bills').orderBy('time','desc').limit(500).onSnapshot(s=>{db.bills=s.docs.map(d=>({...d.data(),id:d.id})).reverse();fix();renderSoon()},()=>{});
+  fs.collection('udhaar').onSnapshot(s=>{db.udhaar=s.docs.map(d=>({...d.data(),id:Number(d.id)}));renderSoon()},()=>{});
   fs.doc('meta/settings').onSnapshot(s=>{const x=s.data()||{};
     if(x.pinHash){pinHash=x.pinHash;localStorage.setItem('veena_pinh',pinHash)}
     if(x.suppliers){db.suppliers=x.suppliers}
